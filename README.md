@@ -1,4 +1,4 @@
-# PackSense AI — Intelligent Food Packaging Recommendation System
+# Packo — Intelligent Food Packaging Recommendation System
 
 An industry-oriented, scientifically transparent decision-support platform that recommends suitable food packaging materials, technical specifications, Modified Atmosphere Packaging (MAP) strategies, shelf-life estimates, sustainability evaluations, and cost comparisons based on food commodity characteristics and storage/logistics conditions.
 
