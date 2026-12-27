@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session, joinedload
 from app.api.deps import get_current_user
+from app.core.config import settings
+from app.core.rate_limit import SlidingWindowRateLimiter, get_client_ip
 from app.core.security import create_access_token, hash_password, verify_password
 from app.database.session import get_db
 from app.models.user import Role, User
@@ -13,6 +15,15 @@ from app.schemas.auth import (
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+login_rate_limiter = SlidingWindowRateLimiter(
+    max_requests=settings.LOGIN_RATE_LIMIT_MAX,
+    window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+)
+register_rate_limiter = SlidingWindowRateLimiter(
+    max_requests=settings.REGISTER_RATE_LIMIT_MAX,
+    window_seconds=settings.REGISTER_RATE_LIMIT_WINDOW_SECONDS,
+)
 
 
 def _to_user_response(user: User) -> UserResponse:
@@ -29,7 +40,8 @@ def _to_user_response(user: User) -> UserResponse:
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: UserRegister, db: Session = Depends(get_db)):
+def register(request: Request, payload: UserRegister, db: Session = Depends(get_db)):
+    register_rate_limiter.check(f"register:{get_client_ip(request)}")
     email = payload.email.lower().strip()
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(
@@ -60,7 +72,8 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: UserLogin, db: Session = Depends(get_db)):
+def login(request: Request, payload: UserLogin, db: Session = Depends(get_db)):
+    login_rate_limiter.check(f"login:{get_client_ip(request)}")
     email = payload.email.lower().strip()
     user = db.query(User).options(joinedload(User.role)).filter(User.email == email).first()
     if not user or not verify_password(payload.password, user.hashed_password):

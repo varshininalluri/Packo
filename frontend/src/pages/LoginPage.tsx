@@ -32,7 +32,7 @@ export function LoginPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-14 sm:py-20">
       <div className="card-surface p-7 sm:p-8">
-        <h1 className="text-2xl font-bold text-slate-900">Sign in to PackSense AI</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Sign in to Packo</h1>
         <p className="mt-1.5 text-sm text-slate-600">
           Access your saved products, recommendation history, and PDF reports.
         </p>
@@ -81,12 +81,14 @@ export function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 space-y-1">
-          <div className="font-semibold text-slate-800">Local Demo Researcher Account</div>
-          <div>Email: <code className="text-[#14532d]">researcher@packsense.ai</code></div>
-          <div>Password: <code>User@PackSense2026!</code></div>
-          <div className="pt-1 text-[11px] text-slate-500">Administrator credentials are configured on the server via environment variables and are not embedded in the frontend.</div>
-        </div>
+        {import.meta.env.DEV && (
+          <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 space-y-1">
+            <div className="font-semibold text-slate-800">Local Demo Researcher Account (Development Only)</div>
+            <div>Email: <code className="text-[#14532d]">{import.meta.env.VITE_DEV_DEMO_EMAIL || 'researcher@packsense.ai'}</code></div>
+            <div>Password: <code>{import.meta.env.VITE_DEV_DEMO_PASSWORD || 'User@PackSense2026!'}</code></div>
+            <div className="pt-1 text-[11px] text-slate-500">Shown only in development mode. Administrator credentials are configured on the server via environment variables and are never embedded in the frontend.</div>
+          </div>
+        )}
 
         <p className="mt-5 text-center text-sm text-slate-600">
           Don&apos;t have an account?{' '}

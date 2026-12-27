@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, Cpu, RefreshCw, Shield } from 'lucide-react'
 import { adminApi, extractErrorMessage } from '../services/api'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import type { MaterialSummary, ScientificReference } from '../types'
+
+const ExperimentalDataSection = lazy(() =>
+  import('../components/ExperimentalDataSection').then((m) => ({ default: m.ExperimentalDataSection }))
+)
 
 interface RuleItem {
   id: number
@@ -16,7 +20,7 @@ interface RuleItem {
 }
 
 export function AdminPage() {
-  const [tab, setTab] = useState<'overview' | 'materials' | 'rules' | 'ml' | 'references'>('overview')
+  const [tab, setTab] = useState<'overview' | 'materials' | 'rules' | 'ml' | 'references' | 'experimental'>('overview')
   const [stats, setStats] = useState<Record<string, number> | null>(null)
   const [health, setHealth] = useState<Record<string, unknown> | null>(null)
   const [materials, setMaterials] = useState<MaterialSummary[]>([])
@@ -144,6 +148,7 @@ export function AdminPage() {
           ['rules', 'Compatibility Rules'],
           ['ml', 'ML Model Info'],
           ['references', 'References'],
+          ['experimental', 'Experimental Data'],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -320,6 +325,12 @@ export function AdminPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {tab === 'experimental' && (
+        <Suspense fallback={<LoadingSpinner label="Loading experimental data review..." />}>
+          <ExperimentalDataSection />
+        </Suspense>
       )}
     </div>
   )

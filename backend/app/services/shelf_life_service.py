@@ -14,6 +14,7 @@ from typing import Any
 from app.ml.model_manager import ml_manager
 from app.models.food import FoodCommodity
 from app.models.material import PackagingMaterial
+from app.rules.food_safety_gate import evaluate_food_safety_gate
 from app.rules.food_science_rules import LEVEL_RANK
 
 
@@ -33,6 +34,30 @@ def estimate_shelf_life(
     moisture_sens = food_input.get("moisture_sensitivity", "medium")
     ox_sens = food_input.get("oxidation_sensitivity", "medium")
     microbial_risk = food_input.get("microbial_risk", "medium")
+
+    safety_gate = evaluate_food_safety_gate(food_input, matched_commodity=matched_commodity)
+    if safety_gate.is_blocked:
+        return {
+            "food_name": food_input.get("food_name", "Food Product"),
+            "material_id": material.id if material else None,
+            "material_code": material.code if material else None,
+            "material_name": material.name if material else None,
+            "safety_blocked": True,
+            "safety_gate": safety_gate.to_dict(),
+            "baseline_shelf_life_days": None,
+            "kinetic_estimate_days": None,
+            "estimated_min_days": None,
+            "estimated_max_days": None,
+            "estimated_midpoint_days": None,
+            "desired_shelf_life_days": desired_days,
+            "meets_target": False,
+            "model_method": "Blocked by food-safety gate (no estimate generated)",
+            "confidence_note": safety_gate.message or "Safety conditions not established.",
+            "phase_boundary_warning": None,
+            "assumptions": [],
+            "factors": safety_gate.warnings,
+            "ml_demo_signal_days": None,
+        }
 
     is_fresh_produce = proc == "fresh" and cat in {"Fruits", "Vegetables"}
 

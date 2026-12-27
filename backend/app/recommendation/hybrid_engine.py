@@ -6,15 +6,19 @@ Combines:
 - Layer C: Cost & sustainability optimization weighted by user preferences
 """
 
+from datetime import datetime, timezone
 from typing import Any
 from sqlalchemy.orm import Session, joinedload
 from app.ml.model_manager import ml_manager
 from app.models.food import FoodCommodity
 from app.models.material import MaterialProperty, PackagingMaterial
 from app.models.recommendation import PackagingCompatibilityRule
+from app.rules.food_safety_gate import cap_preserving_critical, evaluate_food_safety_gate
 from app.rules.food_science_rules import _get_prop_range_str, evaluate_material_rules
 from app.rules.map_analyzer import analyze_map
 from app.services.cost_service import evaluate_cost
+from app.services.food_matcher import match_food_commodity
+from app.services.material_snapshot import MATERIAL_SNAPSHOT_SCHEMA_VERSION, snapshot_material
 from app.services.shelf_life_service import estimate_shelf_life
 from app.services.sustainability_service import evaluate_sustainability
 
@@ -46,34 +50,117 @@ def _map_status_for_material(material: PackagingMaterial, map_result: dict[str, 
     return "Limited suitability"
 
 
-def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[str, Any]:
-    materials = (
-        db.query(PackagingMaterial)
-        .options(
-            joinedload(PackagingMaterial.properties).joinedload(MaterialProperty.test_condition),
-            joinedload(PackagingMaterial.properties).joinedload(MaterialProperty.reference),
-            joinedload(PackagingMaterial.structures),
-            joinedload(PackagingMaterial.costs),
+def run_hybrid_recommendation(
+    db: Session,
+    food_input: dict[str, Any],
+    *,
+    materials_override: list[Any] | None = None,
+    active_rule_codes_override: set[str] | None = None,
+    rule_weights_override: dict[str, float] | None = None,
+    ml_signals_override: dict[str, float] | None = None,
+    ml_metadata_override: dict[str, Any] | None = None,
+    include_all_evaluated: bool = False,
+    capture_material_snapshot: bool = True,
+) -> dict[str, Any]:
+    if materials_override is not None:
+        materials = materials_override
+    else:
+        materials = (
+            db.query(PackagingMaterial)
+            .options(
+                joinedload(PackagingMaterial.properties).joinedload(MaterialProperty.test_condition),
+                joinedload(PackagingMaterial.properties).joinedload(MaterialProperty.reference),
+                joinedload(PackagingMaterial.structures),
+                joinedload(PackagingMaterial.costs),
+            )
+            .all()
         )
-        .all()
-    )
 
-    active_rules = db.query(PackagingCompatibilityRule).filter_by(is_active=True).all()
-    active_rule_codes = {r.rule_code for r in active_rules}
+    if active_rule_codes_override is not None and rule_weights_override is not None:
+        active_rules = db.query(PackagingCompatibilityRule).filter(
+            PackagingCompatibilityRule.rule_code.in_(active_rule_codes_override)
+        ).all() if active_rule_codes_override else []
+        active_rule_codes = set(active_rule_codes_override)
+        rule_weights = dict(rule_weights_override)
+    else:
+        active_rules = db.query(PackagingCompatibilityRule).filter_by(is_active=True).all()
+        active_rule_codes = {r.rule_code for r in active_rules}
+        rule_weights = {r.rule_code: float(r.weight) for r in active_rules}
 
-    # Try matching food name in reference commodity catalog for literature gas/Q10 data
-    food_name = (food_input.get("food_name") or "").strip().lower()
+    # Exact / alias / singular-plural matching (no unsafe substring matching)
+    food_name = (food_input.get("food_name") or "").strip()
     matched_commodity = None
     if food_name:
         commodities = db.query(FoodCommodity).options(joinedload(FoodCommodity.properties)).all()
-        for c in commodities:
-            if c.name.lower() == food_name or c.name.lower() in food_name or food_name in c.name.lower():
-                matched_commodity = c
-                break
+        matched_commodity = match_food_commodity(food_name, commodities)
+
+    # Food Safety Gate — check BEFORE ranking or shelf-life estimation
+    safety_gate = evaluate_food_safety_gate(food_input, matched_commodity=matched_commodity)
+    if safety_gate.is_blocked:
+        blocked_map = {
+            "is_fresh_produce": False,
+            "map_suitable": False,
+            "recommended_mode": "Blocked — Food-Safety Requirement Not Met",
+            "gas_composition_note": safety_gate.message or "",
+            "suggested_o2_range_pct": None,
+            "suggested_co2_range_pct": None,
+            "required_film_otr_estimate": "Not generated while blocked by food-safety gate",
+            "micro_perforation_needed": False,
+            "breathable_film_guidance": "Resolve food-safety condition before selecting packaging.",
+            "anaerobic_risks": safety_gate.warnings,
+            "missing_inputs": [],
+            "validation_status": safety_gate.headline or "Blocked pending safety resolution.",
+        }
+        blocked_summary = {
+            "food_name": food_input.get("food_name"),
+            "food_category": food_input.get("food_category"),
+            "processing_condition": food_input.get("processing_condition"),
+            "storage_type": food_input.get("storage_type"),
+            "storage_temp_c": food_input.get("storage_temp_c"),
+            "relative_humidity_pct": food_input.get("relative_humidity_pct"),
+            "desired_shelf_life_days": food_input.get("desired_shelf_life_days"),
+            "safety_blocked": True,
+            "safety_gate": safety_gate.to_dict(),
+            "best_material_code": None,
+            "best_material_name": None,
+            "best_compatibility_score": 0.0,
+            "shelf_life_meets_target": False,
+            "why_recommended": {
+                "key_food_drivers": [
+                    f"Category & state: {food_input.get('food_category')} ({food_input.get('processing_condition')})",
+                    f"pH {food_input.get('ph_value')}, aw={safety_gate.aw_used if safety_gate.aw_used is not None else 'UNKNOWN (conservative policy)'}, storage={food_input.get('storage_type')}",
+                ],
+                "why_winner_won": safety_gate.message or "",
+                "winning_reasons": [],
+                "remaining_limitations": safety_gate.warnings,
+                "weights_used": {},
+                "score_disclaimer": "No packaging ranking or shelf-life estimate was generated because food-safety prerequisites are not established.",
+            },
+            "top5_shelf_life_comparison": [],
+        }
+        return {
+            "summary": blocked_summary,
+            "recommendations": [],
+            "map_analysis": blocked_map,
+            "shelf_life_prediction": None,
+            "triggered_rules": [],
+            "ml_metadata": {
+                "algorithm": "Not executed (blocked by food-safety gate)",
+                "data_source_type": "NOT_APPLICABLE",
+                "scientific_validation_status": safety_gate.headline,
+                "training_samples": 0,
+            },
+            "top_material_id": None,
+            "top_compatibility_score": 0.0,
+        }
 
     # Layer B: ML relative signals (synthetic demo data)
-    ml_signals = ml_manager.predict_material_signals(food_input)
-    ml_meta = ml_manager.get_model_info()
+    if ml_signals_override is not None:
+        ml_signals = dict(ml_signals_override)
+        ml_meta = dict(ml_metadata_override or ml_manager.get_model_info())
+    else:
+        ml_signals = ml_manager.predict_material_signals(food_input)
+        ml_meta = ml_manager.get_model_info()
 
     # Dedicated MAP analysis
     map_result = analyze_map(food_input, matched_commodity=matched_commodity)
@@ -84,9 +171,9 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
     max_budget = food_input.get("max_packaging_cost_usd")
     unit_weight_override = food_input.get("packaging_weight_g")
 
-    if sust_pref in {"high", "maximum", "strict"}:
+    if sust_pref == "high":
         w_rule, w_ml, w_sust, w_cost = 0.56, 0.12, 0.22, 0.10
-    elif sust_pref in {"low", "performance_first"}:
+    elif sust_pref == "performance_first":
         w_rule, w_ml, w_sust, w_cost = 0.68, 0.14, 0.06, 0.12
     else:
         w_rule, w_ml, w_sust, w_cost = 0.62, 0.13, 0.13, 0.12
@@ -95,10 +182,14 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
     all_triggered_rules: set[str] = set()
 
     for mat in materials:
-        rule_res = evaluate_material_rules(mat, food_input, active_rule_codes=active_rule_codes)
+        rule_res = evaluate_material_rules(
+            mat,
+            food_input,
+            active_rule_codes=active_rule_codes,
+            rule_weights=rule_weights,
+        )
         all_triggered_rules.update(rule_res.triggered_rules)
         ml_sig = ml_signals.get(mat.code)
-        ml_score_used = float(ml_sig) if ml_sig is not None else 45.0
 
         sust_eval = evaluate_sustainability(mat)
         cost_eval = evaluate_cost(
@@ -107,23 +198,46 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
             unit_weight_override_g=unit_weight_override,
         )
 
-        # Blend scores cleanly
+        # Blend scores honestly: drop ML weight and re-normalize when material is untrained
         sust_score = sust_eval["overall_score"]
         cost_score = cost_eval["cost_score"]
 
-        compat = (
-            rule_res.score * w_rule
-            + ml_score_used * w_ml
-            + sust_score * w_sust
-            + cost_score * w_cost
-        )
+        if ml_sig is not None:
+            eff_w_rule, eff_w_ml, eff_w_sust, eff_w_cost = w_rule, w_ml, w_sust, w_cost
+            raw_compat = (
+                rule_res.score * eff_w_rule
+                + float(ml_sig) * eff_w_ml
+                + sust_score * eff_w_sust
+                + cost_score * eff_w_cost
+            )
+        else:
+            denom = w_rule + w_sust + w_cost
+            eff_w_rule = w_rule / denom
+            eff_w_ml = 0.0
+            eff_w_sust = w_sust / denom
+            eff_w_cost = w_cost / denom
+            raw_compat = (
+                rule_res.score * eff_w_rule
+                + sust_score * eff_w_sust
+                + cost_score * eff_w_cost
+            )
 
+        compat = raw_compat
+        recyc_penalty = 0.0
         if recyc_req and mat.recyclability_score < 60:
             compat -= 10.0
+            recyc_penalty = -10.0
             rule_res.limitations.append("Lower recyclability than requested recyclable preference.")
 
-        if rule_res.disqualified_warning:
-            compat = min(compat, 32.0)
+        disq_cap_delta = 0.0
+        if rule_res.disqualified_warning and compat > 32.0:
+            disq_cap_delta = round(32.0 - compat, 2)
+            compat = 32.0
+
+        # Propagate any conditional declaration / aw uncertainty warnings without truncation
+        combined_limitations = cap_preserving_critical(
+            safety_gate.warnings + rule_res.limitations, max_regular=4
+        )
 
         compat = max(0.0, min(100.0, round(compat, 1)))
         cost_eval["performance_to_cost_ratio"] = round(
@@ -206,6 +320,14 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
             "compatibility_score": compat,
             "rule_score": rule_res.score,
             "ml_signal_score": ml_sig,
+            "ml_trained_for_material": ml_sig is not None,
+            "ml_weight_applied": round(eff_w_ml, 4),
+            "weights_applied": {
+                "food_science_rules": round(eff_w_rule, 4),
+                "ml_demo_signal": round(eff_w_ml, 4),
+                "sustainability": round(eff_w_sust, 4),
+                "cost": round(eff_w_cost, 4),
+            },
             "cost_score": cost_eval["cost_score"],
             "sustainability_score": sust_eval["overall_score"],
             "suggested_structure": struct_name,
@@ -222,7 +344,10 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
             "sustainability_details": sust_eval,
             "confidence_status": conf_status,
             "reasons": rule_res.reasons,
-            "limitations": rule_res.limitations,
+            "limitations": combined_limitations,
+            "has_safety_disqualifier": bool(rule_res.disqualified_warning or rule_res.safety_disqualifiers),
+            "safety_disqualifiers": rule_res.safety_disqualifiers,
+            "disqualified_warning": rule_res.disqualified_warning,
             "specifications": specs,
             "recyclability_status": mat.recyclability_status,
             "biodegradable": mat.biodegradable,
@@ -241,6 +366,11 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
 
     for idx, item in enumerate(top5, start=1):
         item["rank"] = idx
+        ml_note = (
+            f"ML demo signal weight: {item['ml_weight_applied']*100:.0f}%."
+            if item["ml_trained_for_material"]
+            else "ML excluded (material not in training classes; remaining weights re-normalized)."
+        )
         if idx == 1:
             runner_up = top5[1] if len(top5) > 1 else None
             if runner_up:
@@ -248,17 +378,17 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
                 item["ranking_explanation"] = (
                     f"Ranked #1 (+{gap} pts ahead of {runner_up['material_code']}) due to stronger combined "
                     f"food-science rule fit ({item['rule_score']}/100), sustainability ({item['sustainability_score']}/100), "
-                    f"and cost efficiency ({item['cost_score']}/100)."
+                    f"and cost efficiency ({item['cost_score']}/100). {ml_note}"
                 )
             else:
-                item["ranking_explanation"] = "Top-ranked material matching food-science and user preference criteria."
+                item["ranking_explanation"] = f"Top-ranked material matching food-science and user preference criteria. {ml_note}"
         else:
             leader = top5[0]
             gap = round(leader["compatibility_score"] - item["compatibility_score"], 1)
             item["ranking_explanation"] = (
                 f"Ranked #{idx} (−{gap} pts vs {leader['material_code']}). "
                 f"Rule fit: {item['rule_score']}/100, Sustainability: {item['sustainability_score']}/100, "
-                f"Cost score: {item['cost_score']}/100."
+                f"Cost score: {item['cost_score']}/100. {ml_note}"
             )
 
     best_mat = top5[0]["material"] if top5 else None
@@ -312,6 +442,38 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
         if r.rule_code in all_triggered_rules
     ]
 
+    # Immutable scoring + full material catalog snapshot persisted in summary_json
+    # for exact historical scoring and provenance reproducibility (schema version 2).
+    scoring_snapshot = {
+        "snapshot_version": MATERIAL_SNAPSHOT_SCHEMA_VERSION,
+        "snapshot_created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "active_rule_codes": sorted(active_rule_codes),
+        "rule_weights": rule_weights,
+        "preference_weights": {
+            "food_science_rules": w_rule,
+            "ml_demo_signal": w_ml,
+            "sustainability": w_sust,
+            "cost": w_cost,
+        },
+        "ml_signals_snapshot": ml_signals,
+        "ml_metadata": {
+            "algorithm": ml_meta.get("algorithm_classifier"),
+            "data_source_type": ml_meta.get("data_source_type"),
+            "scientific_validation_status": ml_meta.get("scientific_validation_status"),
+            "training_samples": ml_meta.get("training_samples"),
+            "trained_at_utc": ml_meta.get("trained_at_utc"),
+        },
+        "sustainability_preference": sust_pref,
+        "recyclability_requirement": recyc_req,
+        "max_packaging_cost_usd": max_budget,
+        "packaging_weight_g": unit_weight_override,
+        "materials_snapshot": (
+            [snapshot_material(m) for m in materials]
+            if capture_material_snapshot and materials_override is None
+            else []
+        ),
+    }
+
     summary = {
         "food_name": food_input.get("food_name"),
         "food_category": food_input.get("food_category"),
@@ -323,12 +485,15 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
         "best_material_code": clean_top5[0]["material_code"] if clean_top5 else None,
         "best_material_name": clean_top5[0]["material_name"] if clean_top5 else None,
         "best_compatibility_score": clean_top5[0]["compatibility_score"] if clean_top5 else 0.0,
-        "shelf_life_meets_target": shelf_life["meets_target"],
+        "safety_blocked": False,
+        "safety_gate": safety_gate.to_dict(),
+        "shelf_life_meets_target": shelf_life["meets_target"] if shelf_life else False,
         "why_recommended": why_explanation,
         "top5_shelf_life_comparison": top5_shelf_lives,
+        "scoring_snapshot": scoring_snapshot,
     }
 
-    return {
+    out = {
         "summary": summary,
         "recommendations": clean_top5,
         "map_analysis": map_result,
@@ -343,3 +508,6 @@ def run_hybrid_recommendation(db: Session, food_input: dict[str, Any]) -> dict[s
         "top_material_id": clean_top5[0]["material_id"] if clean_top5 else None,
         "top_compatibility_score": clean_top5[0]["compatibility_score"] if clean_top5 else 0.0,
     }
+    if include_all_evaluated:
+        out["all_evaluated"] = [{k: v for k, v in item.items() if k != "material"} for item in evaluated]
+    return out

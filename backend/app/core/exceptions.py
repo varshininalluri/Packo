@@ -4,7 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-logger = logging.getLogger("packsense.exceptions")
+logger = logging.getLogger("packo.exceptions")
 
 
 class AppException(Exception):

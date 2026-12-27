@@ -9,6 +9,7 @@ from app.api import (
     auth,
     cost,
     dashboard,
+    experimental_data,
     foods,
     materials,
     recommendations,
@@ -24,7 +25,7 @@ from app.database.session import SessionLocal
 from app.ml.model_manager import ml_manager
 
 configure_logging()
-logger = logging.getLogger("packsense.main")
+logger = logging.getLogger("packo.main")
 
 
 @asynccontextmanager
@@ -68,6 +69,7 @@ app.include_router(cost.router)
 app.include_router(reports.router)
 app.include_router(dashboard.router)
 app.include_router(admin.router)
+app.include_router(experimental_data.router)
 
 
 @app.get("/", tags=["Health"])

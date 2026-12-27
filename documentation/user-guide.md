@@ -1,4 +1,4 @@
-# User Guide — PackSense AI
+# User Guide — Packo
 
 1. **Explore the Materials Knowledge Base:** Visit **Materials Database** to browse all 20 packaging materials, filter by category, biodegradability, or MAP suitability, and inspect property ranges along with ASTM test conditions and literature references.
 2. **Create an Account / Sign In:** Register for an account or use the demo researcher credentials displayed on the login page.

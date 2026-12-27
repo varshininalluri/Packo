@@ -47,13 +47,19 @@ class FoodAnalysisRequest(BaseModel):
     # E. Packaging Preferences & Optional MAP geometry
     preferred_packaging_type: Optional[str] = Field(default=None, max_length=80)
     max_packaging_cost_usd: Optional[float] = Field(default=None, gt=0, le=50)
-    sustainability_preference: str = Field(default="balanced")
+    sustainability_preference: Literal["balanced", "high", "performance_first"] = "balanced"
     recyclability_requirement: bool = False
     biodegradable_preference: bool = False
     packaging_weight_g: Optional[float] = Field(default=None, gt=0, le=2000)
     product_mass_kg: Optional[float] = Field(default=None, gt=0, le=100)
     headspace_volume_l: Optional[float] = Field(default=None, gt=0, le=100)
     package_surface_area_m2: Optional[float] = Field(default=None, gt=0, le=10)
+
+    # F. Optional thermal-process user declaration (NOT proof of validation!)
+    thermal_process_confirmed: bool = False
+    thermal_process_type: Optional[Literal["retort", "aseptic", "uht", "other_validated"]] = None
+    thermal_process_authority: Optional[str] = Field(default=None, max_length=160)
+    thermal_process_details: Optional[str] = Field(default=None, max_length=1000)
     save_product: bool = False
 
 

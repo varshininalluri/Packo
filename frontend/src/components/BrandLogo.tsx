@@ -9,10 +9,10 @@ export function BrandLogo({ dark = false, compact = false }: { dark?: boolean; c
       {!compact && (
         <div className="leading-tight">
           <div className={`text-sm font-bold tracking-tight ${dark ? 'text-white' : 'text-slate-900'}`}>
-            PackSense <span className="text-[#0f766e]">AI</span>
+            Packo
           </div>
-          <div className={`text-[10px] font-medium uppercase tracking-wider ${dark ? 'text-emerald-200' : 'text-slate-500'}`}>
-            Food Packaging Intelligence
+          <div className={`text-[10px] font-medium tracking-wide ${dark ? 'text-emerald-200' : 'text-slate-500'}`}>
+            Smart Packaging. Smarter Freshness.
           </div>
         </div>
       )}

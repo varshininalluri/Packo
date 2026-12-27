@@ -1,20 +1,37 @@
 import os
+import secrets
 import tempfile
 from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-# Use an isolated temp SQLite database for tests so dev DB stays untouched
-_tmp_dir = tempfile.mkdtemp(prefix="packsense_test_")
-os.environ["DATABASE_URL"] = f"sqlite:///{Path(_tmp_dir) / 'test_packsense.db'}"
+# Use an isolated temp SQLite database and strong ephemeral test secrets so dev DB stays untouched
+_tmp_dir = tempfile.mkdtemp(prefix="packo_test_")
+os.environ["DATABASE_URL"] = f"sqlite:///{Path(_tmp_dir) / 'test_packo.db'}"
 os.environ["REPORTS_DIR"] = str(Path(_tmp_dir) / "reports")
 os.environ["ML_MODELS_DIR"] = str(Path(_tmp_dir) / "ml_artifacts")
+os.environ["ENVIRONMENT"] = "development"
+os.environ["SECRET_KEY"] = secrets.token_urlsafe(48)
+os.environ["DEFAULT_ADMIN_EMAIL"] = "admin.test@example.org"
+os.environ["DEFAULT_ADMIN_PASSWORD"] = f"T3st!Adm-{secrets.token_hex(8)}"
+os.environ["DEFAULT_DEMO_USER_EMAIL"] = "demo.test@example.org"
+os.environ["DEFAULT_DEMO_USER_PASSWORD"] = f"T3st!Usr-{secrets.token_hex(8)}"
 
 from app.core.config import get_settings  # noqa: E402
 get_settings.cache_clear()
 
+from app.api.auth import login_rate_limiter, register_rate_limiter  # noqa: E402
 from app.main import app  # noqa: E402
 from app.core.config import settings  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiters():
+    login_rate_limiter.reset()
+    register_rate_limiter.reset()
+    yield
+    login_rate_limiter.reset()
+    register_rate_limiter.reset()
 
 
 @pytest.fixture(scope="session")

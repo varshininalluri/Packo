@@ -17,6 +17,11 @@ from app.models.recommendation import (
     SustainabilityAssessment,
     GeneratedReport,
 )
+from app.models.experimental import (
+    ExperimentalImportBatch,
+    ExperimentalDataRecord,
+    DataAuditLog,
+)
 
 __all__ = [
     "Role",
@@ -38,4 +43,7 @@ __all__ = [
     "ShelfLifePrediction",
     "SustainabilityAssessment",
     "GeneratedReport",
+    "ExperimentalImportBatch",
+    "ExperimentalDataRecord",
+    "DataAuditLog",
 ]

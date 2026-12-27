@@ -20,7 +20,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from app.core.config import settings
 from app.ml.dataset_generator import generate_synthetic_dataset
 
-logger = logging.getLogger("packsense.ml")
+logger = logging.getLogger("packo.ml")
 
 CATEGORICAL_FEATURES = ["food_category", "processing_condition", "storage_type"]
 NUMERIC_FEATURES = [

@@ -82,7 +82,7 @@ export function PublicLayout() {
             </div>
           </div>
           <div className="mt-8 border-t border-slate-100 pt-5 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>© {new Date().getFullYear()} PackSense AI — Intelligent Food Packaging Recommendation System.</span>
+            <span>© {new Date().getFullYear()} Packo — Smart Packaging. Smarter Freshness.</span>
             <span>Contact: research@packsense.ai</span>
           </div>
         </div>

@@ -162,13 +162,13 @@ export function LandingPage() {
       {/* Problem & How it works */}
       <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#0f766e]">Why PackSense AI</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#0f766e]">Why Packo</p>
           <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900">
             Replacing Guesswork With Transparent Packaging Engineering
           </h2>
           <p className="mt-3 text-sm sm:text-base text-slate-600">
             Poor packaging selection causes premature food spoilage, lipid rancidity, anaerobic decay in fresh
-            produce, unnecessary plastic waste, and excessive unit cost. PackSense AI maps food science directly
+            produce, unnecessary plastic waste, and excessive unit cost. Packo maps food science directly
             to material specifications in three structured layers.
           </p>
         </div>

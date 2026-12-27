@@ -19,6 +19,9 @@ from app.schemas.recommendation import (
     RecommendationSessionDetail,
     RecommendationSessionListItem,
 )
+from app.schemas.what_if import WhatIfRequest, WhatIfVariableSpec
+from app.services.explanation_service import explain_candidate, list_all_candidates
+from app.services.what_if_service import list_what_if_variables, run_what_if_analysis
 
 router = APIRouter(prefix="/api/recommendations", tags=["Recommendations"])
 
@@ -206,23 +209,24 @@ def analyze_and_recommend(
         )
 
     sl = engine_out["shelf_life_prediction"]
-    db.add(
-        ShelfLifePrediction(
-            session_id=session.id,
-            material_id=sl.get("material_id"),
-            food_name=sl["food_name"],
-            baseline_shelf_life_days=sl["baseline_shelf_life_days"],
-            estimated_min_days=sl["estimated_min_days"],
-            estimated_max_days=sl["estimated_max_days"],
-            estimated_midpoint_days=sl["estimated_midpoint_days"],
-            desired_shelf_life_days=sl["desired_shelf_life_days"],
-            meets_target=sl["meets_target"],
-            model_method=sl["model_method"],
-            confidence_note=sl["confidence_note"],
-            assumptions_json=sl["assumptions"],
-            factors_json=sl["factors"],
+    if sl is not None:
+        db.add(
+            ShelfLifePrediction(
+                session_id=session.id,
+                material_id=sl.get("material_id"),
+                food_name=sl["food_name"],
+                baseline_shelf_life_days=sl["baseline_shelf_life_days"],
+                estimated_min_days=sl["estimated_min_days"],
+                estimated_max_days=sl["estimated_max_days"],
+                estimated_midpoint_days=sl["estimated_midpoint_days"],
+                desired_shelf_life_days=sl["desired_shelf_life_days"],
+                meets_target=sl["meets_target"],
+                model_method=sl["model_method"],
+                confidence_note=sl["confidence_note"],
+                assumptions_json=sl["assumptions"],
+                factors_json=sl["factors"],
+            )
         )
-    )
 
     if payload.save_product:
         db.add(
@@ -302,6 +306,14 @@ def compare_recommendations(
     return [_serialize_session(s) for s in sessions]
 
 
+@router.get("/what-if/variables", response_model=list[WhatIfVariableSpec])
+def get_what_if_variables(
+    _: User = Depends(get_current_user),
+):
+    """Return the strict allow-list of supported One-Input What-If variables."""
+    return list_what_if_variables()
+
+
 @router.get("/{session_id}", response_model=RecommendationSessionDetail)
 def get_recommendation(
     session_id: int,
@@ -324,6 +336,60 @@ def get_recommendation(
     if not session:
         raise HTTPException(status_code=404, detail="Recommendation session not found.")
     return _serialize_session(session)
+
+
+@router.get("/{session_id}/candidates")
+def get_session_candidates(
+    session_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(RecommendationSession).filter(RecommendationSession.id == session_id)
+    if not current_user.role or current_user.role.name != "admin":
+        query = query.filter(RecommendationSession.user_id == current_user.id)
+    session = query.first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Recommendation session not found.")
+    return list_all_candidates(db, session)
+
+
+@router.get("/{session_id}/explain/{material_id}")
+def get_candidate_explanation(
+    session_id: int,
+    material_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(RecommendationSession).filter(RecommendationSession.id == session_id)
+    if not current_user.role or current_user.role.name != "admin":
+        query = query.filter(RecommendationSession.user_id == current_user.id)
+    session = query.first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Recommendation session not found.")
+    result = explain_candidate(db, session, material_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Packaging material not found.")
+    return result
+
+
+@router.post("/{session_id}/what-if")
+def run_session_what_if(
+    session_id: int,
+    payload: WhatIfRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Run ephemeral One-Input Sensitivity / What-If scenarios against a saved session.
+
+    Never modifies the original session, snapshot, safety gate, or recommendation rows.
+    """
+    query = db.query(RecommendationSession).filter(RecommendationSession.id == session_id)
+    if not current_user.role or current_user.role.name != "admin":
+        query = query.filter(RecommendationSession.user_id == current_user.id)
+    session = query.first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Recommendation session not found.")
+    return run_what_if_analysis(db, session, payload.variable, payload.values)
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

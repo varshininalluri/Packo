@@ -4,7 +4,7 @@ from app.database.session import SessionLocal, engine
 import app.models  # noqa: F401
 from seed.run_seed import seed_database
 
-logger = logging.getLogger("packsense.init_db")
+logger = logging.getLogger("packo.init_db")
 
 
 def init_db() -> None:

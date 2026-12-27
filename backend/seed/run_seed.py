@@ -25,7 +25,7 @@ from seed.seed_data import (
     TEST_CONDITIONS,
 )
 
-logger = logging.getLogger("packsense.seed")
+logger = logging.getLogger("packo.seed")
 
 
 def seed_database(db: Session) -> dict[str, int]:
@@ -42,29 +42,35 @@ def seed_database(db: Session) -> dict[str, int]:
     admin_role = db.query(Role).filter_by(name="admin").first()
     user_role = db.query(Role).filter_by(name="user").first()
 
-    # 2. Default Admin & Demo Researcher User
+    # 2. Default Admin (only created if missing; existing accounts/passwords are preserved)
     if not db.query(User).filter_by(email=settings.DEFAULT_ADMIN_EMAIL).first():
         db.add(
             User(
-                full_name="PackSense Administrator",
+                full_name="Packo Administrator",
                 email=settings.DEFAULT_ADMIN_EMAIL,
                 hashed_password=hash_password(settings.DEFAULT_ADMIN_PASSWORD),
-                organization="PackSense AI Platform",
+                organization="Packo Platform",
                 job_title="Packaging Systems Administrator",
                 role_id=admin_role.id,
             )
         )
-    if not db.query(User).filter_by(email=settings.DEFAULT_DEMO_USER_EMAIL).first():
-        db.add(
-            User(
-                full_name="Dr. Maya Patel",
-                email=settings.DEFAULT_DEMO_USER_EMAIL,
-                hashed_password=hash_password(settings.DEFAULT_DEMO_USER_PASSWORD),
-                organization="AgriFood Packaging Lab",
-                job_title="Food Packaging Technologist",
-                role_id=user_role.id,
+    # Seed demo researcher account ONLY in development environments when configured
+    demo_email = (settings.DEFAULT_DEMO_USER_EMAIL or "").strip().lower()
+    demo_password = (settings.DEFAULT_DEMO_USER_PASSWORD or "").strip()
+    if settings.is_development and demo_email and demo_password:
+        if not db.query(User).filter_by(email=demo_email).first():
+            db.add(
+                User(
+                    full_name="Dr. Maya Patel",
+                    email=demo_email,
+                    hashed_password=hash_password(demo_password),
+                    organization="AgriFood Packaging Lab",
+                    job_title="Food Packaging Technologist",
+                    role_id=user_role.id,
+                )
             )
-        )
+    elif not settings.is_development:
+        logger.info("Skipping demo account seeding outside development environment.")
     db.flush()
     counts["users"] = db.query(User).count()
 

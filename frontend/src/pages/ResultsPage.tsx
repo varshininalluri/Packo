@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -15,9 +15,18 @@ import {
 } from 'lucide-react'
 import { extractErrorMessage, recommendationsApi } from '../services/api'
 import { LoadingSpinner } from '../components/LoadingSpinner'
-import { RecommendationCharts } from '../charts/RecommendationCharts'
 import { costTierLabel, formatDate, formatLevel, levelBadgeColor } from '../utils/format'
 import type { RecommendationSessionDetail } from '../types'
+
+const RecommendationCharts = lazy(() =>
+  import('../charts/RecommendationCharts').then((m) => ({ default: m.RecommendationCharts }))
+)
+const WhyNotMaterialPanel = lazy(() =>
+  import('../components/WhyNotMaterialPanel').then((m) => ({ default: m.WhyNotMaterialPanel }))
+)
+const WhatIfPanel = lazy(() =>
+  import('../components/WhatIfPanel').then((m) => ({ default: m.WhatIfPanel }))
+)
 
 export function ResultsPage() {
   const { id } = useParams()
@@ -71,9 +80,98 @@ export function ResultsPage() {
   const sl = session.shelf_life_prediction
   const mapInfo = session.map_analysis
   const why = session.summary.why_recommended
+  const safetyGate = session.summary.safety_gate
+  const isSafetyBlocked = Boolean(session.summary.safety_blocked)
+
+  if (isSafetyBlocked) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <Link to="/app/history" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#14532d] mb-1">
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to History
+            </Link>
+            <h1 className="text-2xl font-bold text-slate-900">{session.food_name} — Safety Gate Blocked</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Session #{session.id} · {session.food_category} ({session.processing_condition}) · {session.storage_type} ({session.storage_temp_c}°C) · {formatDate(session.created_at)}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/app/analyze', { state: { presetPayload: session.input_payload } })}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              Revise Inputs
+            </button>
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532d] px-4 py-2 text-xs font-semibold text-white hover:bg-[#166534] disabled:opacity-60 cursor-pointer"
+            >
+              {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+              Download PDF Notice
+            </button>
+          </div>
+        </div>
+
+        <section className="rounded-xl border-2 border-red-400 bg-red-50 p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="h-7 w-7 shrink-0 text-red-700 mt-0.5" />
+            <div>
+              <h2 className="text-lg font-extrabold text-red-950">
+                {safetyGate?.headline || 'SAFETY BLOCK: Packaging Recommendations Withheld'}
+              </h2>
+              <p className="mt-1.5 text-sm text-red-900 leading-relaxed">{safetyGate?.message}</p>
+            </div>
+          </div>
+
+          {safetyGate?.aw_uncertainty_note && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+              {safetyGate.aw_uncertainty_note}
+            </div>
+          )}
+
+          {safetyGate?.required_actions && safetyGate.required_actions.length > 0 && (
+            <div className="rounded-lg border border-red-200 bg-white p-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-red-800 mb-2">Required Safety Actions</h3>
+              <ul className="space-y-1.5 text-sm text-slate-800 list-disc list-inside">
+                {safetyGate.required_actions.map((act) => <li key={act}>{act}</li>)}
+              </ul>
+            </div>
+          )}
+
+          <p className="text-xs text-red-900 font-medium">
+            No packaging compatibility ranking, MAP film specification, or shelf-life estimate was generated for this session. This record is preserved in your history for traceability.
+          </p>
+        </section>
+
+        {/* Allow users to explore safe temporary alternatives without modifying this blocked session */}
+        <Suspense fallback={<LoadingSpinner label="Loading What-If sensitivity tool..." />}>
+          <WhatIfPanel sessionId={session.id} inputPayload={session.input_payload} />
+        </Suspense>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
+      {safetyGate?.status === 'conditional_declaration' && (
+        <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" />
+          <div className="text-xs text-amber-950 space-y-1">
+            <div className="font-bold text-sm">{safetyGate.headline || 'Conditional Output — User Declaration Only'}</div>
+            <p>{safetyGate.message}</p>
+          </div>
+        </div>
+      )}
+      {safetyGate?.aw_uncertainty_note && safetyGate.status === 'clear' && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+          {safetyGate.aw_uncertainty_note}
+        </div>
+      )}
       {/* Top Action Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -400,12 +498,24 @@ export function ResultsPage() {
       {/* Visual Analytics Charts */}
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-slate-900">Visual Analytics & Trade-Off Comparison</h2>
-        <RecommendationCharts
-          recommendations={session.recommendations}
-          shelfLifeComparison={session.summary.top5_shelf_life_comparison}
-          desiredDays={session.desired_shelf_life_days}
-        />
+        <Suspense fallback={<LoadingSpinner label="Loading charts..." />}>
+          <RecommendationCharts
+            recommendations={session.recommendations}
+            shelfLifeComparison={session.summary.top5_shelf_life_comparison}
+            desiredDays={session.desired_shelf_life_days}
+          />
+        </Suspense>
       </section>
+
+      {/* Phase 5 Feature 1: Why Not This Material? */}
+      <Suspense fallback={<LoadingSpinner label="Loading material explanations..." />}>
+        <WhyNotMaterialPanel sessionId={session.id} />
+      </Suspense>
+
+      {/* Phase 5 Feature 2: One-Input Sensitivity / What-If Analysis */}
+      <Suspense fallback={<LoadingSpinner label="Loading What-If sensitivity tool..." />}>
+        <WhatIfPanel sessionId={session.id} inputPayload={session.input_payload} />
+      </Suspense>
     </div>
   )
 }

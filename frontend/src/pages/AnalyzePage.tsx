@@ -47,6 +47,10 @@ const analysisSchema = z.object({
   product_mass_kg: optNum.refine((v) => v === undefined || v > 0, 'Must be > 0'),
   headspace_volume_l: optNum.refine((v) => v === undefined || v > 0, 'Must be > 0'),
   package_surface_area_m2: optNum.refine((v) => v === undefined || v > 0, 'Must be > 0'),
+  thermal_process_confirmed: z.boolean(),
+  thermal_process_type: z.enum(['', 'retort', 'aseptic', 'uht', 'other_validated']).optional(),
+  thermal_process_authority: z.string().optional(),
+  thermal_process_details: z.string().optional(),
   save_product: z.boolean(),
 })
 
@@ -98,6 +102,10 @@ export function AnalyzePage() {
       sustainability_preference: 'balanced',
       recyclability_requirement: false,
       biodegradable_preference: false,
+      thermal_process_confirmed: false,
+      thermal_process_type: '',
+      thermal_process_authority: '',
+      thermal_process_details: '',
       save_product: false,
     },
   })
@@ -119,8 +127,16 @@ export function AnalyzePage() {
 
   const selectedCategory = watch('food_category')
   const selectedProcessing = watch('processing_condition')
+  const selectedStorage = watch('storage_type')
+  const enteredPh = Number(watch('ph_value') ?? 6)
+  const enteredAw = watch('water_activity')
   const isFreshProduce =
     selectedProcessing === 'fresh' && (selectedCategory === 'Fruits' || selectedCategory === 'Vegetables')
+  const needsAmbientSafetyNotice =
+    selectedStorage === 'ambient' &&
+    enteredPh >= 4.6 &&
+    selectedProcessing !== 'dried' &&
+    (enteredAw === undefined || enteredAw === null || Number.isNaN(Number(enteredAw)) || Number(enteredAw) >= 0.85)
 
   const applyPresetCommodity = (idStr: string) => {
     const c = commodities.find((x) => x.id === Number(idStr))
@@ -166,7 +182,9 @@ export function AnalyzePage() {
     setSubmitError('')
     setSubmitting(true)
     try {
-      const result = await recommendationsApi.analyze(values as unknown as Record<string, unknown>)
+      const payload: Record<string, unknown> = { ...(values as unknown as Record<string, unknown>) }
+      if (!payload.thermal_process_type) delete payload.thermal_process_type
+      const result = await recommendationsApi.analyze(payload)
       navigate(`/app/results/${result.id}`)
     } catch (err) {
       setSubmitError(extractErrorMessage(err))
@@ -278,8 +296,10 @@ export function AnalyzePage() {
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-700">Water Activity (aw, 0–1)</label>
-              <input type="number" step="0.01" {...register('water_activity')} className={inputCls} placeholder="e.g., 0.35 or 0.98" />
-              <p className="mt-1 text-[11px] text-slate-500">Optional free-moisture metric</p>
+              <input type="number" step="0.01" {...register('water_activity')} className={inputCls} placeholder="Measured aw (e.g., 0.35 or 0.98)" />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Measured aw preferred. If unknown, Packo applies a conservative policy (never estimates aw from moisture).
+              </p>
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-700">Initial Microbial Risk</label>
@@ -483,6 +503,57 @@ export function AnalyzePage() {
             </label>
           </div>
         </section>
+
+        {/* Conditional Ambient Low-Acid High-aw Safety Declaration Panel */}
+        {needsAmbientSafetyNotice && (
+          <section className="rounded-xl border border-red-300 bg-red-50/70 p-5 space-y-3">
+            <div className="flex items-start gap-2.5 text-sm font-bold text-red-900">
+              <AlertCircle className="h-5 w-5 shrink-0 mt-0.5 text-red-700" />
+              <span>
+                Food-Safety Gate: Low-Acid Ambient Food (pH ≥ 4.6,{' '}
+                {enteredAw === undefined || enteredAw === null || Number.isNaN(Number(enteredAw))
+                  ? 'aw UNKNOWN — conservative policy'
+                  : `aw ${enteredAw}`}
+                )
+              </span>
+            </div>
+            {selectedProcessing !== 'processed' ? (
+              <p className="text-xs text-red-900">
+                Ambient storage of a <strong>{selectedProcessing}</strong> low-acid, high-water-activity (or unverified aw) food poses severe <em>C. botulinum</em> / pathogen risk. Submitting will record a <strong>SAFETY BLOCK</strong> with no packaging ranking or shelf-life estimate. Switch to Chilled/Frozen or supply a measured aw &lt; 0.85.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-red-900">
+                  A checkbox below is a <strong>user declaration only — NOT proof of validated thermal processing</strong>. Even when supplied, any recommendations remain strictly <strong>CONDITIONAL</strong> pending independent process-authority validation.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-semibold text-red-950">Thermal Process Type *</label>
+                    <select {...register('thermal_process_type')} className={inputCls}>
+                      <option value="">Select process type...</option>
+                      <option value="retort">Retort sterilization (commercial sterility)</option>
+                      <option value="aseptic">Aseptic processing & filling</option>
+                      <option value="uht">UHT sterilization</option>
+                      <option value="other_validated">Other process-authority validated method</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-red-950">Process Authority / Study Ref (optional)</label>
+                    <input {...register('thermal_process_authority')} className={inputCls} placeholder="e.g., PA-2026-04 / Lab ID" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-semibold text-red-950">Process Details (time/temp, F₀, sterility protocol) *</label>
+                    <input {...register('thermal_process_details')} className={inputCls} placeholder="e.g., Retort 121°C / 25 min, target F0 ≥ 6, incubation protocol" />
+                  </div>
+                </div>
+                <label className="flex items-start gap-2 text-xs text-red-950 font-medium cursor-pointer">
+                  <input type="checkbox" {...register('thermal_process_confirmed')} className="mt-0.5 h-4 w-4 accent-red-700" />
+                  <span>I declare that this product undergoes a scheduled retort or aseptic process (I understand this declaration does NOT verify safety or replace independent validation).</span>
+                </label>
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="flex items-center justify-end gap-3">
           <button

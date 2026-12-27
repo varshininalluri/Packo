@@ -8,6 +8,8 @@ class ShelfLifeRequest(BaseModel):
     processing_condition: str = Field(default="processed")
     moisture_content_pct: float = Field(default=50.0, ge=0, le=100)
     fat_content_pct: float = Field(default=5.0, ge=0, le=100)
+    ph_value: float = Field(default=6.0, ge=0, le=14)
+    water_activity: Optional[float] = Field(default=None, ge=0, le=1)
     oxygen_sensitivity: str = "medium"
     moisture_sensitivity: str = "medium"
     oxidation_sensitivity: str = "medium"
@@ -18,6 +20,10 @@ class ShelfLifeRequest(BaseModel):
     relative_humidity_pct: float = Field(default=60.0, ge=0, le=100)
     desired_shelf_life_days: int = Field(default=30, ge=1, le=3650)
     material_id: Optional[int] = None
+    thermal_process_confirmed: bool = False
+    thermal_process_type: Optional[str] = None
+    thermal_process_authority: Optional[str] = None
+    thermal_process_details: Optional[str] = None
 
 
 class SustainabilityRequest(BaseModel):

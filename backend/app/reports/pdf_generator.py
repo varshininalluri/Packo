@@ -122,7 +122,7 @@ def generate_recommendation_pdf(
         rightMargin=1.6 * cm,
         topMargin=1.5 * cm,
         bottomMargin=1.6 * cm,
-        title=f"PackSense AI Report - {session_data.get('food_name', 'Analysis')}",
+        title=f"Packo Report - {session_data.get('food_name', 'Analysis')}",
     )
     story: list[Any] = []
     usable_w = A4[0] - 3.2 * cm
@@ -131,11 +131,11 @@ def generate_recommendation_pdf(
     banner = Table(
         [
             [
-                Paragraph("PackSense AI — Food Packaging Recommendation Report", styles["BrandTitle"]),
+                Paragraph("Packo — Food Packaging Recommendation Report", styles["BrandTitle"]),
             ],
             [
                 Paragraph(
-                    f"Session #{session_data.get('id', '—')}  |  Generated: "
+                    f"Smart Packaging. Smarter Freshness.  |  Session #{session_data.get('id', '—')}  |  Generated: "
                     f"{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}  |  "
                     f"Hybrid Food-Science & ML Decision-Support Output",
                     styles["BrandSub"],
@@ -242,6 +242,45 @@ def generate_recommendation_pdf(
         )
     )
     story.append(disc)
+
+    # Safety-Gate Blocked Banner (if applicable)
+    safety_gate = summary.get("safety_gate") or {}
+    if summary.get("safety_blocked"):
+        story.append(Spacer(1, 8))
+        blk = Table(
+            [
+                [
+                    Paragraph(
+                        f"<b>{safety_gate.get('headline', 'FOOD SAFETY BLOCK')}</b><br/>"
+                        f"{safety_gate.get('message', '')}<br/>"
+                        + "<br/>".join(f"• {a}" for a in safety_gate.get("required_actions", [])),
+                        styles["TableCell"],
+                    )
+                ]
+            ],
+            colWidths=[usable_w],
+        )
+        blk.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#FEF2F2")),
+                    ("BOX", (0, 0), (-1, -1), 1.0, colors.HexColor("#DC2626")),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(blk)
+    elif safety_gate.get("status") == "conditional_declaration":
+        story.append(Spacer(1, 8))
+        story.append(
+            Paragraph(
+                f"<b>{safety_gate.get('headline', 'Conditional Output')}:</b> {safety_gate.get('message', '')}",
+                styles["BodySmall"],
+            )
+        )
 
     # Section 1: Input Parameters
     story.append(Paragraph("1. Food Commodity & Storage / Logistics Parameters", styles["SecHeading"]))
@@ -460,7 +499,7 @@ def generate_recommendation_pdf(
     story.append(HRFlowable(width="100%", thickness=0.5, color=BORDER_GRAY))
     story.append(
         Paragraph(
-            "PackSense AI — Intelligent Food Packaging Recommendation System | For academic & industry decision support only.",
+            "Packo — Intelligent Food Packaging Recommendation System | For academic & industry decision support only.",
             styles["MutedNote"],
         )
     )

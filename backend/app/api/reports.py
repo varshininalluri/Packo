@@ -33,7 +33,7 @@ def download_report(
 
     safe_food = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in session_detail.food_name)[:40]
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    file_name = f"PackSense_Report_{session_id}_{safe_food}_{timestamp}.pdf"
+    file_name = f"Packo_Report_{session_id}_{safe_food}_{timestamp}.pdf"
     output_path = settings.reports_path / file_name
 
     generate_recommendation_pdf(output_path, session_detail.model_dump(), references=refs)

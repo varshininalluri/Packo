@@ -138,11 +138,19 @@ export function DashboardPage() {
                         <div className="text-xs text-slate-500">{s.food_category} · {s.storage_type}</div>
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-[#14532d]">
-                          {s.best_material_code}
-                        </span>
+                        {s.best_material_code ? (
+                          <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-[#14532d]">
+                            {s.best_material_code}
+                          </span>
+                        ) : (
+                          <span className="rounded bg-red-100 border border-red-300 px-2 py-0.5 text-xs font-bold text-red-800">
+                            BLOCKED
+                          </span>
+                        )}
                       </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-800">{s.best_compatibility_score.toFixed(1)}</td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-800">
+                        {s.best_material_code ? s.best_compatibility_score.toFixed(1) : '—'}
+                      </td>
                       <td className="py-2.5 pl-3 text-right text-xs text-slate-500">{formatDate(s.created_at)}</td>
                     </tr>
                   ))}

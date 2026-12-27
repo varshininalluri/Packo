@@ -124,11 +124,19 @@ export function HistoryPage() {
                       <span className="text-slate-400">Target: {item.desired_shelf_life_days}d</span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-[#14532d]">
-                        {item.top_material_code || '—'}
-                      </span>
+                      {item.top_material_code ? (
+                        <span className="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-[#14532d]">
+                          {item.top_material_code}
+                        </span>
+                      ) : (
+                        <span className="rounded bg-red-100 border border-red-300 px-2 py-0.5 text-xs font-bold text-red-800">
+                          BLOCKED
+                        </span>
+                      )}
                     </td>
-                    <td className="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">{item.top_compatibility_score.toFixed(1)}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
+                      {item.top_material_code ? item.top_compatibility_score.toFixed(1) : '—'}
+                    </td>
                     <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{formatDate(item.created_at)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
