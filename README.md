@@ -1,470 +1,498 @@
 # Packo – Intelligent Food Packaging Recommendation System
 
-> **Smart Packaging. Smarter Freshness.**
+**Smart Packaging. Smarter Freshness.**
 
-![Python](https://img.shields.io/badge/Python-3.11%2B%20(tested%203.14)-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Primary%20%7C%20SQLite%20Fallback-4169E1?logo=postgresql&logoColor=white)
-![Scikit-learn](https://img.shields.io/badge/scikit--learn-RandomForest%20(Demo)-F7931E?logo=scikitlearn&logoColor=white)
+Packo is a scientifically transparent food-packaging decision-support platform that evaluates food commodity characteristics, packaging material properties, storage and logistics conditions, shelf-life targets, sustainability criteria, and packaging costs to rank suitable packaging solutions.
 
-**Packo** is an industry-oriented, scientifically transparent decision-support platform that recommends suitable food packaging materials, technical specifications, Modified Atmosphere Packaging (MAP) strategies, shelf-life estimates, sustainability evaluations, and cost comparisons based on food commodity characteristics and storage/logistics conditions.
-
-> [!NOTE]
-> **Branding note:** Packo was previously developed under the internal name *PackSense AI*. All user-facing titles, PDF reports, logger names, package names, and documentation now use **Packo**. Existing database records, seeded demo email addresses, and `localStorage` keys remain unchanged to preserve existing accounts and active sessions.
+It combines deterministic food-science rules, a safety validation gate, structured material property records, a scikit-learn demonstration pipeline, and preference-weighted hybrid ranking. Packo is an engineering decision-support tool — not a chatbot, not a laboratory substitute, and not a food-safety certification system.
 
 ---
 
-## Table of Contents
+## Contents
 
-1. [Project Overview](#1-project-overview)
-2. [Problem Statement and Proposed Solution](#2-problem-statement-and-proposed-solution)
-3. [Key Features](#3-key-features)
-4. [Three-Layer Hybrid Recommendation Engine](#4-three-layer-hybrid-recommendation-engine)
-5. [Food Packaging Materials Knowledge Base](#5-food-packaging-materials-knowledge-base)
-6. [MAP Analysis and Shelf-Life Estimation](#6-map-analysis-and-shelf-life-estimation)
-7. [Sustainability and Cost Optimization](#7-sustainability-and-cost-optimization)
-8. [Technology Stack](#8-technology-stack)
-9. [System Architecture](#9-system-architecture)
-10. [Database Design](#10-database-design)
-11. [Authentication and Security](#11-authentication-and-security)
-12. [Project Directory Structure](#12-project-directory-structure)
-13. [Installation and Setup Instructions (Windows PowerShell)](#13-installation-and-setup-instructions-windows-powershell)
-14. [Environment Variables Configuration](#14-environment-variables-configuration)
-15. [Demo Credentials](#15-demo-credentials)
-16. [API Documentation](#16-api-documentation)
-17. [Testing and Verification](#17-testing-and-verification)
-18. [Screenshots](#18-screenshots)
-19. [Scientific Scope, Assumptions and Limitations](#19-scientific-scope-assumptions-and-limitations)
-20. [Future Enhancements](#20-future-enhancements)
-21. [Contributors and License](#21-contributors-and-license)
-
----
-
-## 1. Project Overview
-
-Packo helps food processing industries, farmers, food startups, packaging engineers, researchers, and small-scale food businesses evaluate packaging options through a structured, explainable workflow rather than guesswork or generic chatbot answers.
-
-It models the relationship between:
-- Physical, chemical, and biological food properties (moisture, oil/fat, pH, water activity `aw`, microbial risk, respiration rate, and oxygen/light/moisture/oxidation sensitivities)
-- Packaging material barrier, mechanical, thermal, sealability, and food-contact properties
-- Storage temperature, relative humidity, cold-chain type (`ambient`, `chilled`, `frozen`), and transportation handling intensity
-- Desired shelf life, sustainability priorities, recyclability/biodegradability preferences, and unit cost targets
+- [Project Overview](#project-overview)
+- [Problem & Proposed Solution](#problem--proposed-solution)
+- [User Journey](#user-journey)
+- [Key Features](#key-features)
+- [Exact Runtime Architecture](#exact-runtime-architecture)
+- [Three-Layer Hybrid Recommendation Engine](#three-layer-hybrid-recommendation-engine)
+- [Food Packaging Materials Knowledge Base](#food-packaging-materials-knowledge-base)
+- [MAP Analysis & Shelf-Life Estimation](#map-analysis--shelf-life-estimation)
+- [Sustainability & Cost Optimization](#sustainability--cost-optimization)
+- [Explainability & What-If Analysis](#explainability--what-if-analysis)
+- [Experimental Data Pipeline (Stages 3A–3C)](#experimental-data-pipeline-stages-3a3c)
+- [Model Training & Evaluation](#model-training--evaluation)
+- [Technology Stack](#technology-stack)
+- [Code Architecture Map](#code-architecture-map)
+- [Database Design](#database-design)
+- [Installation & Setup](#installation--setup)
+- [Environment Configuration](#environment-configuration)
+- [Running the Application](#running-the-application)
+- [API Documentation](#api-documentation)
+- [Testing & Verification](#testing--verification)
+- [Screenshots](#screenshots)
+- [Scientific Scope & Technical Limitations](#scientific-scope--technical-limitations)
+- [Future Enhancements](#future-enhancements)
+- [License & Acknowledgements](#license--acknowledgements)
 
 ---
 
-## 2. Problem Statement and Proposed Solution
+## Project Overview
 
-**Problem:** Selecting inappropriate food packaging leads to accelerated spoilage, moisture loss or sogginess, lipid rancidity, anaerobic fermentation in fresh produce, freezer burn, unnecessary over-packaging waste, and elevated unit cost. Small processors and researchers often lack quick access to structured, condition-referenced barrier data paired with transparent food-science reasoning.
+Selecting packaging for a food product requires balancing gas and moisture barrier performance, respiration requirements, mechanical durability, thermal compatibility, microbial safety constraints, end-of-life sustainability, and unit cost. Packo centralizes these evaluations in a full-stack web application backed by a normalized relational database, an explainable recommendation engine, an isolated experimental-data staging and regression pipeline, and downloadable PDF reporting.
 
-**Proposed Solution:** Packo combines a relational knowledge base of **20 packaging materials** and **26 reference food commodities** (across **10 food categories**) with a **three-layer hybrid recommendation engine**, Fick's-law MAP gas-balance estimates, Q10 shelf-life approximation, sustainability screening, illustrative cost comparisons, interactive charts, and downloadable ReportLab PDF engineering reports.
+Key design principles:
 
----
-
-## 3. Key Features
-
-- **Three-Layer Hybrid Recommendation Engine:** Modular food-science rule engine + scikit-learn `RandomForest` demo pipeline + preference-weighted ranking returning the top 5 packaging options with clear explanations.
-- **20-Material Knowledge Base:** Searchable and filterable catalog with OTR, WVTR, tensile strength, thickness/gauge ranges, sealability, optical/thermal/chemical profiles, food-contact notes, units, ASTM test conditions, provenance tags, and citations.
-- **Intelligent 5-Section Food Input Form:** React Hook Form + Zod validated form with contextual units, conditional fresh-produce respiration/MAP geometry fields, quick-load presets for all 26 seeded commodities, and save-for-reuse profiles.
-- **Modified Atmosphere Packaging (MAP) Module:** Evaluates passive vs active MAP, Fick's-law OTR/CO₂TR demand, sealed headspace O₂ depletion time, micro-perforation requirements, and anaerobic/food-safety risks.
-- **Shelf-Life Estimation:** Q10 kinetic approximation paired with a 20% synthetic demonstration regressor signal, phase-boundary warnings, and explicit assumptions comparing baseline vs recommended vs target shelf life.
-- **Sustainability & Cost Optimization:** Transparent 5-factor sustainability screening index (with biodegradable/compostability caveats) and editable illustrative unit/1,000-unit cost comparison.
-- **Visual Analytics Dashboard:** 6 live Recharts visualizations driven strictly by backend API responses (compatibility breakdown, shelf-life comparison, cost per 1,000 units, sustainability components, barrier index, and dashboard recommendation frequency).
-- **PDF Report Generation:** Downloadable ReportLab engineering report summarizing inputs, top 5 rankings, specification tables, MAP, shelf life, sustainability, cost caveats, ML disclosures, and references.
-- **History, Comparison & Saved Products:** User-isolated recommendation history, side-by-side comparison of 2–4 sessions, input reuse, and deletion.
-- **Administrator Dashboard:** Live database statistics, system health, registered users, material cost updates, compatibility rule toggles/weights, ML model metadata/retraining, and scientific reference management.
+- **Food safety before ranking:** Low-acid, high-water-activity ambient foods without validated thermal processing or cold-chain control are blocked before any packaging ranking or shelf-life estimate is generated.
+- **Data provenance over false precision:** Literature typical values, estimated ranges, unavailable entries, synthetic ML demonstration signals, and imported experimental measurements are tagged separately.
+- **Reproducible explanations:** Recommendation sessions persist version-2 immutable snapshots (`summary_json["scoring_snapshot"]`) of rule weights, ML signals, and the 20-material catalog so historical explanations remain reproducible after catalog edits.
+- **Strict experimental isolation:** Stages 3A–3C stage, validate, assess, split, and train isolated regression artifacts without modifying or replacing the active `SYNTHETIC_DEMO_DATA` model or live recommendation scoring.
 
 ---
 
-## 4. Three-Layer Hybrid Recommendation Engine
+## Problem & Proposed Solution
 
-Rather than relying on an LLM chatbot, Packo evaluates every material through three transparent layers (`backend/app/recommendation/hybrid_engine.py`):
+### Problem
 
-1. **Layer A — Food-Science Rule Engine** (`backend/app/rules/food_science_rules.py`)
-   - Evaluates 10 database-configurable rules (`R01`–`R10`): high-moisture barrier, high-fat oxidation & grease control, oxygen sensitivity, fresh-produce respiration (preventing impermeable sealing of living crops), frozen low-temperature durability, light/UV protection, high-acid/hot-fill compatibility, extended ambient shelf life (>120 days), high microbial risk perishables, and mechanical transport handling intensity.
-   - Active database rule weights (`packaging_compatibility_rules.weight`) scale each rule's score delta relative to its default weight (`db_weight / default_weight`), preserving baseline scores identically at defaults while letting administrators adjust scoring live.
-   - Includes a dedicated **Food-Safety Gate** (`backend/app/rules/food_safety_gate.py`) blocking ambient low-acid (`pH ≥ 4.6`), high-`aw` (`≥ 0.85` or conservatively unknown `aw`) `fresh`/`ready-to-eat`/`frozen` foods, and requiring a user declaration + process details for `processed` items (always labeled **conditional, not independently verified**). Critical safety warnings are never truncated.
-   - Uses **exact / singular-plural / explicit alias food matching** (`backend/app/services/food_matcher.py`) — never unsafe substring containment.
-2. **Layer B — Scikit-learn ML Pipeline** (`backend/app/ml/model_manager.py`)
-   - Trains a `RandomForestClassifier` (material suitability signal) and a `RandomForestRegressor` (auxiliary shelf-life signal) using `OneHotEncoder` + `StandardScaler` on **1,200 rows** of clearly labeled **`SYNTHETIC_DEMO_DATA`** (`backend/app/ml/dataset_generator.py`).
-   - Covers 15 canonical materials. For untrained materials, ML weight drops to **`0.0`** (no fabricated fallback score) and the remaining weights re-normalize to `1.0`.
-   - Outputs relative normalized signals (NOT calibrated probabilities) and is architected for drop-in replacement with real experimental datasets.
-3. **Layer C — Preference-Weighted Hybrid Ranking**
-   - Restricts `sustainability_preference` strictly to `balanced`, `high`, or `performance_first` (HTTP `422` otherwise).
-   - Combines Layer A, Layer B, sustainability score, and cost score into a **Compatibility Score (0–100)**:
-     - **Balanced (default):** `0.62` Rules · `0.13` ML Demo Signal · `0.13` Sustainability · `0.12` Cost
-     - **High Sustainability:** `0.56` Rules · `0.12` ML Demo Signal · `0.22` Sustainability · `0.10` Cost
-     - **Performance First:** `0.68` Rules · `0.14` ML Demo Signal · `0.06` Sustainability · `0.12` Cost
-   - **Important:** Compatibility scores are weighted engineering alignment indices, **not** scientifically validated probabilities.
+Food processors, startups, researchers, and agricultural producers routinely compare packaging materials across fragmented technical datasheets that report OTR and WVTR under inconsistent thickness, temperature, and humidity conditions. General-purpose chatbots or ad-hoc spreadsheets rarely enforce food-safety prerequisites, distinguish living respiring produce from oxidation-sensitive dry foods, disclose synthetic vs. measured data, or preserve why an alternative was rejected.
+
+### Solution
+
+Packo implements a modular monolithic decision-support platform (FastAPI + SQLAlchemy + scikit-learn + React/TypeScript) that:
+
+1. Collects structured food, storage, transport, and packaging-preference inputs with Zod/Pydantic validation.
+2. Runs an explicit **Phase 2 food-safety gate** before scoring or shelf-life estimation.
+3. Evaluates 20 packaging materials through configurable food-science rules, sustainability screening, illustrative cost evaluation, and auxiliary ML signals (excluded cleanly for untrained material classes).
+4. Generates Top-5 recommendations with specification comparison tables, MAP guidance, Q10-based shelf-life estimates, interactive Recharts analytics, and ReportLab PDF reports.
+5. Provides **Why Not This Material?** diagnostics across all 20 catalog materials and **One-Input What-If** sensitivity analysis with distinct scenario-consistency checks.
+6. Includes an admin-only **Experimental Data Pipeline (Stages 3A–3C)** for importing, auditing, qualifying, grouped-splitting, and training isolated regression models when sufficient real laboratory data becomes available.
 
 ---
 
-## 5. Food Packaging Materials Knowledge Base
+## User Journey
 
-Packo maintains **20 structured packaging materials** and **58 audited property records** (`37` published literature typical ranges `sourced_typical`, `17` estimated ranges `estimated_range`, `4` unavailable/porous entries `unavailable`):
-
-| Code | Material | Category | Key Engineering Note | Data Status |
-|---|---|---|---|---|
-| `LDPE` | Low-Density Polyethylene | Polyolefin | Flexible, low-cost, cold-tolerant, poor O₂ barrier | `sourced_typical` |
-| `HDPE` | High-Density Polyethylene | Polyolefin | Strong moisture barrier, widely recyclable (#2), fluid milk jugs | `sourced_typical` |
-| `PET` | Polyethylene Terephthalate | Polyester | High clarity, strength, CO₂ retention (#1), beverage bottles/trays | `sourced_typical` |
-| `PP` | Polypropylene | Polyolefin | Heat-resistant (#5), good moisture/grease barrier, brittle sub-zero | `sourced_typical` |
-| `BOPP` | Biaxially Oriented PP | Polyolefin | Very low WVTR, crisp dry biscuit/cracker & snack wrap | `sourced_typical` |
-| `PVC` | Polyvinyl Chloride | Vinyl | Plasticizer migration & recycling concerns (#3); penalized for fats | `sourced_typical` |
-| `ALU_FOIL` | Aluminum Foil | Barrier Foil | Near-zero OTR/WVTR when pinhole-free (>20–25 µm) or laminated | `sourced_typical` |
-| `MET_FILM` | Metallized Films (Met-PET/BOPP) | Barrier Foil | Strong light/O₂/moisture barrier for snacks & roasted nuts | `sourced_typical` |
-| `PAPER` | Paper-Based (Kraft / Coated) | Cellulosic / Bio-based | Renewable, porous when uncoated (`PAPER_POROUS_38C_90RH`) | `sourced_typical` |
-| `CORRUGATED` | Corrugated Cardboard | Cellulosic / Bio-based | Rigid secondary transit/cushioning carton; not primary gas barrier | `sourced_typical` |
-| `GLASS` | Glass (Clear / Amber / Green) | Rigid | Chemically inert, infinitely recyclable, heavy/fragile | `sourced_typical` |
-| `METAL_CAN` | Metal Cans (Tinplate / Al) | Rigid | Hermetic double-seam, retortable, total barrier | `sourced_typical` |
-| `PLA` | Polylactic Acid | Cellulosic / Bio-based | Renewable, **industrial composting only**; softens >55°C | `sourced_typical` |
-| `CELLULOSE` | Cellulose-Based Films | Cellulosic / Bio-based | Strong dry O₂ barrier; weakens sharply at high humidity | `sourced_typical` |
-| `CHITOSAN` | Chitosan-Based Films | Cellulosic / Bio-based | Emerging R&D antimicrobial bio-film; high WVTR & allergen check | `estimated_range` |
-| `STARCH_BIO` | Starch-Based Biodegradable | Cellulosic / Bio-based | TPS/PBAT blend; high WVTR, composting certification required | `estimated_range` |
-| `MULTILAYER` | Multilayer High-Barrier Laminates | Multilayer | `PET/EVOH/PE` or `PA/EVOH/PE` finished laminate conditions | `sourced_typical` |
-| `MICRO_PERF` | Micro-Perforated Films | Specialty Film | Laser/needle pores for high-respiring fresh produce EMAP | `estimated_range` |
-| `BREATHABLE` | Breathable Films (High-OTR) | Specialty Film | Non-perforated EVA/metallocene PE for passive produce EMAP | `estimated_range` |
-| `VACUUM_STRUCT` | Vacuum Packaging Structures | Multilayer | `PA/PE` or `PA/EVOH/PE` puncture-resistant vacuum pouches | `sourced_typical` |
-
-Each quantitative property stores units, minimum/maximum/typical ranges, test conditions (`ASTM D3985` dry OTR, `ASTM F1249` WVTR, `ASTM D882` tensile, dedicated finished-laminate conditions `LAMINATE_OTR_23C_0RH` / `LAMINATE_WVTR_38C_90RH`, porous fiber-sheet `PAPER_POROUS_38C_90RH`, and `OTR_4C_HIGH_RH_MAP`), and traceable references (`Robertson 2012`, `Marsh & Bugusu 2007`, `Yam 2009`, `Kader 2002`, `Siracusa et al. 2008`).
+1. **Authenticate:** Register or sign in with Argon2-hashed credentials and JWT bearer authentication (rate-limited per client IP).
+2. **Submit Food Profile:** Enter food identity, composition (moisture, fat, pH, measured or unknown `aw`), microbial risk, respiration rate (fresh produce), sensitivities, storage type/temperature/humidity, logistics intensity, and cost/sustainability preferences.
+3. **Safety Gate Check:**
+   - If the product is unsafe for ambient storage (low-acid, high or unknown `aw`, without validated cold chain or qualifying declaration), Packo returns a blocking safety notice, preserves the session in history, and withholds ranking and shelf-life estimates.
+   - If a processed ambient low-acid product includes a user thermal-process declaration and process details, Packo marks the output **conditional** and propagates non-truncating safety warnings.
+4. **Inspect Results:** Review the Top-5 ranked cards, target-vs-material specification matrix, triggered food-science rules, MAP analysis, shelf-life range chart, sustainability breakdown, cost comparison, and downloadable PDF report.
+5. **Diagnose Alternatives:** Open **Why Not This Material?** to inspect rule-by-rule deductions, clamping adjustments, safety disqualifiers, and property provenance for all 20 catalog materials using the session's immutable v2 snapshot.
+6. **Test Sensitivity:** Run ephemeral **One-Input What-If** scenarios (1–5 values for one allow-listed variable) to inspect rank/score/safety/consistency changes without altering the saved analysis.
+7. **Administer Data & Experimental Pipeline:** Administrators manage material costs, rule weights/activation, references, CSV/JSON experimental imports (Stage 3A), data quality & eligibility (Stage 3B), and isolated regression training readiness (Stage 3C).
 
 ---
 
-## 6. MAP Analysis and Shelf-Life Estimation
+## Key Features
 
-### Modified Atmosphere Packaging (`backend/app/rules/map_analyzer.py`)
-- Evaluates respiration rate (`R_O2`, `R_CO2` in mL/(kg·h)), Respiratory Quotient (RQ), product mass, headspace volume, effective film surface area, and storage temperature.
-- Estimates required steady-state film permeability using **Fick's Law** mass balance with commodity-specific published midpoint gas gradients (`ΔP_O2`, `ΔP_CO2`) when available, or clearly labeled illustrative fallback gradients (`ΔO2 = 0.16 atm`, `ΔCO2 = 0.05 atm`):
-  $$\text{OTR} = \frac{R_{\text{O}_2} \cdot m \cdot 24}{A \cdot \Delta P_{\text{O}_2}}, \qquad \text{CO}_2\text{TR} = \frac{R_{\text{CO}_2} \cdot m \cdot 24}{A \cdot \Delta P_{\text{CO}_2}}$$
-- Computes worst-case sealed (zero-permeation) **headspace O₂ depletion time** from ~20.9% down to ~3.0% using `headspace_volume_l`.
-- Flags missing/defaulted inputs, elevated temperature/RQ warnings, anaerobic fermentation risks, and *C. botulinum* cold-chain cautions for reduced-O₂ meat/seafood.
-- Outputs `"Headspace Minimized / Inert Rigid Closure"` rather than flexible film MAP for fluid dairy and beverages.
-
-### Shelf-Life Estimation (`backend/app/services/shelf_life_service.py`)
-- Uses a **Q10 rule-of-thumb temperature scaling approximation** (80% weight) from a reference commodity shelf life (with an assumed `0.65×` minimal-packaging baseline proxy) combined with a packaging barrier-alignment multiplier and a **20% auxiliary signal from the synthetic RF regressor**.
-- Exposes `kinetic_estimate_days` alongside `estimated_midpoint_days`, `estimated_min_days`, `estimated_max_days`, and `ml_demo_signal_days`.
-- Emits explicit warnings whenever `|ΔT| > 10°C` or when storage temperature crosses the **freezing/thawing phase boundary** (where simple Q10 scaling is physically invalid).
-- **Important:** Shelf-life outputs are engineering estimates only — **not** food-safety certifications or regulatory "Use By" determinations.
+- **Hybrid recommendation engine:** Configurable food-science rules, auxiliary scikit-learn RandomForest signals (`SYNTHETIC_DEMO_DATA`), sustainability screening, and illustrative cost scoring.
+- **Food-safety validation gate:** Blocks unsafe ambient low-acid high-`aw` configurations; treats unknown `aw` conservatively rather than silently estimating it from moisture content; preserves critical warnings without truncation.
+- **Exact food-name matching:** Normalized, singular/plural, and curated alias matching (`match_food_commodity`) replacing unsafe substring matching (e.g., `"Ice"` does not match `"Basmati Rice"`, `"Strawberry"` matches `"Strawberries"`).
+- **20-material structured knowledge base:** Stores monolayer and multilayer materials with ranges, units, ASTM/ISO test conditions, provenance statuses, and scientific references.
+- **MAP & shelf-life modules:** Commodity-aware passive vs. active MAP guidance using Fick's-law mass-balance assumptions, plus Q10 temperature-scaled shelf-life ranges with phase-boundary warnings.
+- **Why Not This Material?:** On-demand diagnostic breakdown of all 20 materials with mathematical rule tracing, safety-disqualifier separation, property provenance, and v2 snapshot reproducibility plus live catalog drift detection.
+- **One-Input What-If analysis:** Ephemeral sensitivity testing across 21 allow-listed variables with strict server-side validation (`extra="forbid"`, max 5 values), safety-gate re-execution, and distinct `consistent` / `inconsistent` / `not_assessed` storage-consistency reporting.
+- **Experimental data foundation (Stages 3A–3C):** CSV/JSON content-sniffed import, unit normalization, duplicate/near-duplicate detection, admin review with immutable raw payloads and audit logs, independent experimental grouping, leakage-safe Union-Find grouped splitting, and isolated property-specific regression training.
+- **Reporting & history:** Authenticated session history, side-by-side session comparison, saved product reuse, dashboard KPIs, and ReportLab PDF exports.
+- **Security & CI:** Startup validation rejecting missing/short/placeholder secrets, Argon2 password hashing, JWT RBAC (`user`/`admin`), IP-based login/register rate limiting, strict cross-user `404` isolation, code-split React bundle, and GitHub Actions CI.
 
 ---
 
-## 7. Sustainability and Cost Optimization
+## Exact Runtime Architecture
 
-### Sustainability Screening (`backend/app/services/sustainability_service.py`)
-Computed transparently on a 0–100 scale:
+```mermaid
+flowchart TD
+    UI["React 19 + TypeScript + Vite Frontend\n(Lazy-loaded pages & analysis panels)"]
+    API["FastAPI Backend\n(Auth, Foods, Materials, Recommendations,\nReports, Admin, Experimental Data 3A-3C)"]
+    GATE["Phase 2 Food-Safety Gate\n(food_safety_gate.py)"]
+    ENGINE["Hybrid Recommendation Engine\n(hybrid_engine.py)"]
+    RULES["Layer A: Food-Science Rules\n(food_science_rules.py)"]
+    ML["Layer B: Active Demo ML\n(model_manager.py - SYNTHETIC_DEMO_DATA)"]
+    ECON["Layer C: Sustainability & Cost\n(sustainability_service.py, cost_service.py)"]
+    AUX["MAP & Q10 Shelf-Life\n(map_analyzer.py, shelf_life_service.py)"]
+    DIAG["Explainability & What-If\n(explanation_service.py, what_if_service.py,\nmaterial_snapshot.py)"]
+    EXP["Experimental Pipeline 3A-3C (Isolated)\n(experimental_data_service.py,\nexperimental_quality_service.py,\ngrouped_split_service.py, experimental_trainer.py)"]
+    DB[("PostgreSQL (primary) /\nSQLite (local fallback)\n22 tables via Alembic")]
 
-```text
-Overall Score = 0.35 × Recyclability + 0.20 × Biodegradability
-              + 0.15 × Renewable Content + 0.15 × Weight Efficiency
-              + 0.15 × Reusability
+    UI -->|REST / JSON + JWT| API
+    API --> GATE
+    GATE -->|Blocked| DB
+    GATE -->|Clear / Conditional| ENGINE
+    ENGINE --> RULES
+    ENGINE --> ML
+    ENGINE --> ECON
+    ENGINE --> AUX
+    ENGINE -->|Persists v2 snapshot| DB
+    API --> DIAG
+    DIAG -->|Read-only snapshot replay| DB
+    API --> EXP
+    EXP -->|Isolated staging & audit| DB
 ```
 
-- Explicitly notes this is a **screening index — NOT an ISO 14040/14044 Life Cycle Assessment (LCA)**.
-- Distinguishes **technical recyclability** from actual municipal post-consumer recovery rates.
-- Never assumes biodegradable/bio-based packaging is food-safe, home-compostable, or barrier-equivalent (e.g., flags `PLA` as industrial composting only).
+---
 
-### Cost Optimization (`backend/app/services/cost_service.py`)
-- Calculates estimated cost per unit, cost per 1,000 units (USD), performance-to-cost ratio, and budget compliance (`max_packaging_cost_usd`).
-- All default costs are stored with `cost_basis = "illustrative_assumption"` and clearly labeled as **illustrative assumptions, not live market prices**, until updated by an administrator with supplier quotes.
+## Three-Layer Hybrid Recommendation Engine
+
+Implemented in `backend/app/recommendation/hybrid_engine.py` (`run_hybrid_recommendation`), the engine evaluates every catalog material using three layers:
+
+1. **Layer A — Food-science rules (`backend/app/rules/food_science_rules.py`):**
+   Starts from `BASE_RULE_SCORE = 52.0` and applies modular, traced adjustments through `apply_delta()` for rules `R01`–`R10` (moisture barrier, high-fat oxidation, oxygen sensitivity, fresh produce respiration, frozen low-temp toughness, light/UV sensitivity, high-acid hot-fill compatibility, extended ambient shelf life, high microbial risk, and transport durability) plus category alignments (`Beverages`, carbonated beverages, dried cereals, dried/fresh bakery, nuts/oilseeds, and fluid milk). Active database rule weights scale each rule proportionally relative to `DEFAULT_RULE_WEIGHTS`, preserving baseline outputs at default weights.
+2. **Layer B — Auxiliary ML signal (`backend/app/ml/model_manager.py`):**
+   Uses a scikit-learn `RandomForestClassifier` trained on 1,200 rows from `dataset_generator.py` (`SYNTHETIC_DEMO_DATA`, covering 15 of the 20 catalog materials). For the 5 untrained materials (`PVC`, `CORRUGATED`, `CELLULOSE`, `CHITOSAN`, `STARCH_BIO`), ML weight is dropped to `0.0` and the remaining weights are re-normalized honestly (no artificial default score).
+3. **Layer C — Sustainability, cost & user preferences:**
+   Blends rule score, ML signal (when trained), sustainability index, and cost score using preference weights:
+   - `balanced` (default): `0.62` rules / `0.13` ML / `0.13` sustainability / `0.12` cost
+   - `high` (sustainability priority): `0.56` rules / `0.12` ML / `0.22` sustainability / `0.10` cost
+   - `performance_first`: `0.68` rules / `0.14` ML / `0.06` sustainability / `0.12` cost
+
+   Additional adjustments apply a `-10` penalty when `recyclability_requirement=true` and `recyclability_score < 60`, and a cap at `32.0` when fresh-produce anaerobic-risk disqualification is triggered.
 
 ---
 
-## 8. Technology Stack
+## Food Packaging Materials Knowledge Base
+
+The seeded database contains **20 packaging materials** (`packaging_materials`), **58 property records** (`material_properties`), **31 packaging structures** (`packaging_structures`), **9 test-condition profiles** (`material_test_conditions`), **20 illustrative cost records** (`packaging_costs`), and **8 scientific references** (`scientific_references`):
+
+- Polyolefins & styrenics/vinyl: `LDPE`, `HDPE`, `PP`, `BOPP`, `PVC`
+- Polyester & high-barrier structures: `PET`, `ALU_FOIL`, `MET_FILM`, `MULTILAYER`, `VACUUM_STRUCT`
+- Rigid & fiber-based: `GLASS`, `METAL_CAN`, `PAPER`, `CORRUGATED`
+- Bio-based / biodegradable: `PLA`, `CELLULOSE`, `CHITOSAN`, `STARCH_BIO`
+- Produce-respiration specialty films: `MICRO_PERF`, `BREATHABLE`
+
+Each property record stores units, ranges (or unavailable flags for porous/grade-dependent materials), ASTM/ISO test conditions (temperature, RH, reference thickness), `data_status`, and traceable reference metadata.
+
+---
+
+## MAP Analysis & Shelf-Life Estimation
+
+### Modified Atmosphere Packaging (`backend/app/rules/map_analyzer.py`)
+
+`analyze_map()` evaluates:
+- **Fresh fruits and vegetables:** Passive vs. active EMAP suitability, respiration rate demand, Fick's-law steady-state `O2` and `CO2` transmission guidance, package mass/headspace/surface-area assumptions (flagging defaults when omitted), micro-perforation requirements, and anaerobic fermentation risks.
+- **Non-produce perishables:** Low-`O2` active MAP / vacuum guidance for meat and seafood with explicit psychrotrophic *Clostridium botulinum* cold-chain warnings.
+- **High-fat / oxygen-sensitive dry goods:** Nitrogen-flush / `O2`-absorber guidance (excluding liquid dairy/beverages where rigid low-headspace containers apply).
+
+### Shelf-Life Estimation (`backend/app/services/shelf_life_service.py`)
+
+`estimate_shelf_life()` combines:
+- An **80% Q10 temperature-dependent kinetic approximation** anchored to an exact/alias-matched reference commodity (or category fallback), using a `0.65×` minimal-packaging baseline proxy and packaging barrier multiplier.
+- A **20% auxiliary `RandomForestRegressor` signal** trained on `SYNTHETIC_DEMO_DATA`.
+- Explicit phase-boundary warnings whenever scaling crosses freezing temperatures (`ref_temp <= -5°C` vs `storage_temp >= 0°C` or vice versa) and `|ΔT| > 10°C` cautions.
+- Full blocking when the Phase 2 food-safety gate blocks the session.
+
+---
+
+## Sustainability & Cost Optimization
+
+### Sustainability Screening (`backend/app/services/sustainability_service.py`)
+
+Computes a transparent `0–100` screening index:
+
+`0.35 × Recyclability + 0.20 × Biodegradability + 0.15 × Renewable + 0.15 × Weight Efficiency + 0.15 × Reusability`
+
+Includes explicit caveats noting that biodegradability does not imply food-contact safety, home compostability, or equivalent barrier performance, and that the index is not an ISO 14040/14044 Life Cycle Assessment (LCA).
+
+### Cost Comparison (`backend/app/services/cost_service.py`)
+
+Calculates unit cost, cost per 1,000 packages, budget compliance (`-30` cost-score penalty when above `max_packaging_cost_usd`), and performance-to-cost ratio from `packaging_costs` (default basis: `illustrative_assumption`, editable by administrators with actual supplier quotes).
+
+---
+
+## Explainability & What-If Analysis
+
+### Why Not This Material? (Feature 1)
+
+Implemented in `backend/app/services/explanation_service.py` and `backend/app/services/material_snapshot.py`:
+- Evaluates **all 20 catalog materials** on demand without inserting extra `recommendation_results` rows.
+- Uses **v2 immutable session snapshots** (`MATERIAL_SNAPSHOT_SCHEMA_VERSION = 2`) covering rule weights, active rules, preference weights, ML signals, safety gate, and all material properties, provenance, test conditions, references, structures, costs, and recyclability fields.
+- Separately exposes three dimensions:
+  1. `scoring_reproducibility` (`exact_snapshot` / `partial_snapshot_current_catalog` / `current_settings_and_catalog`)
+  2. `provenance_reproducibility` (`exact_snapshot` / `current_catalog`)
+  3. `current_catalog_info` (read-only drift detection comparing live catalog vs. snapshot without silently modifying historical deductions)
+- Separates critical `safety_disqualifiers` from ordinary ranking penalties and displays `base_rule_score + sum(rule_trace.delta) = raw_unclamped_rule_score -> clamped rule_score`.
+
+### One-Input What-If Analysis (Feature 2)
+
+Implemented in `backend/app/services/what_if_service.py` and `backend/app/schemas/what_if.py`:
+- Strictly allows changing **one** variable from a 21-field allow-list (`1–5` scenario values per request; `ConfigDict(extra="forbid")` rejects multi-variable overrides, extra fields, and user-supplied baselines/scores).
+- Runs ephemerally on deep-copied inputs reusing `run_hybrid_recommendation` — never modifies the original saved session, `summary_json`, or `recommendation_results`.
+- Re-executes the Phase 2 food-safety gate on every scenario (including allowing blocked sessions to explore safe chilled/acidic alternatives).
+- Evaluates storage consistency **independently** from safety (`consistent` | `inconsistent` | `not_assessed`) using disclosed engineering heuristic bands (`frozen: ≤ −10°C`, `chilled: 0–8°C`, `ambient: 15–30°C`), marking inconsistent rankings `diagnostic_only` rather than presenting them as valid recommendations.
+- Distinguishes `newly_safety_disqualified`, `became_eligible_again`, `score_changed`, `rank_shifted_by_peers`, and `unchanged`.
+
+---
+
+## Experimental Data Pipeline (Stages 3A–3C)
+
+An admin-only, strictly isolated pipeline prepares Packo for future real laboratory datasets without touching live recommendation behavior.
+
+### Stage 3A — Experimental Data Foundation
+- Additive, reversible Alembic migration `7f3a1c9d2e04` creating `experimental_import_batches`, `experimental_data_records`, and `data_audit_logs`.
+- Supports CSV and JSON uploads (max `2 MB`, max `500` rows), sniffed strictly by file content (UTF-8 validation, binary rejection).
+- Normalizes 9 supported properties (`otr`, `wvtr`, `co2tr`, `tensile_strength`, `puncture_resistance`, `seal_strength`, `seal_temp`, `thickness`, `density`) with explicit unit conversions and physical-bound checks.
+- Rejects `synthetic`, `estimated`, and `literature_derived` origins from experimental batches.
+- Retains invalid rows with row-level errors/warnings (`invalid` | `valid_incomplete` | `valid_for_review`), detects duplicates via SHA-256 fingerprints, keeps `raw_payload_json` immutable, blocks overwriting approved records (`HTTP 409`), and records immutable audit logs for imports, approvals, rejections, and corrections.
+
+### Stage 3B — Data Quality & Training Eligibility
+- Evaluates a 5-stage funnel: `imported` → `schema_valid` → `admin_approved` → `scientifically_reviewable` → `ml_task_eligible`.
+- Enforces `lab_organization` for independent group identity (`exp_grp::{lab}::{group}` or date-invariant `sample::{lab}::{sample}`); missing lab identity or missing group/sample IDs yield `insufficiently_documented`.
+- Detects near-duplicates using property-specific absolute tolerance floors plus `1%` relative tolerance (excluding intentional distinct replicates of the same sample) and computes global transitive `near_dup_cluster_id` components across all non-rejected rows.
+- Evaluates per-property continuous-regression eligibility using preliminary floors (`100` eligible records, `10` independent groups, `3` material classes, `≥ 2` classes spanning `≥ 2` groups). `material_code` represents domain coverage only, not a classification target.
+- Implements deterministic Union-Find grouped train/test splitting (`grouped_split_service.py`) requiring `≥ 2` atomic units in both `train` and `test`, keeping `preliminary_eligibility_status`, `split_feasibility_status`, and `scientific_validation_readiness` (`"not_established"`) strictly separate, with automated 5-way post-split leakage verification.
+
+---
+
+## Model Training & Evaluation
+
+### Active Recommendation Pipeline (Demonstration Only)
+
+The live engine uses `backend/app/ml/model_manager.py` trained on `SYNTHETIC_DEMO_DATA` (1,200 heuristic-generated rows, 15 material classes). Its metrics reflect agreement with synthetic heuristics only — not real-world predictive accuracy.
+
+### Isolated Experimental Regression Pipeline (Stage 3C)
+
+Implemented in `backend/app/ml/experimental_trainer.py`:
+- Trains separate continuous-regression models per property only when Stage 3B eligibility, grouped split feasibility, and train-side CV requirements (`≥ 3` train atomic units) pass — otherwise returns `not_trainable` (`HTTP 422`).
+- Uses `material_code` plus observed pre-measurement numeric conditions (`thickness_um` excluded when predicting `thickness` to prevent target leakage). All learned preprocessing (`SimpleImputer`, `StandardScaler`, `OneHotEncoder`) is fit inside `sklearn.pipeline.Pipeline` strictly on training data.
+- Compares `DummyRegressor(strategy="median")`, `Ridge(alpha=1.0)`, `RandomForestRegressor`, and `GradientBoostingRegressor` via train-only `GroupKFold` CV (`n_splits = min(5, train_atomic_units)`). The `test` partition stays untouched until final single-pass evaluation.
+- Saves isolated artifacts under `backend/app/ml/experimental_artifacts/<property>/<run_id>/` (`model.joblib`, `split_manifest.json`, `evaluation_report.json`) with **`is_active: false`**.
+- Reports `MAE`, `RMSE`, `R²` (including negative values), residual diagnostics, `validation_summary` (per-fold train/val group, atomic-unit, and record counts vs. untouched test), `laboratory_coverage` (highlighting labs in test absent from train), `material_generalization_summary` (`seen_in_train` vs. `unseen_in_train` test metrics with small-sample warnings), and slice metrics by material, lab, and test condition.
+
+> **Not implemented:** **Stage 3D** (experimental model governance, activation, rollback, and live recommendation integration) has **not** been implemented.
+
+---
+
+## Technology Stack
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 19, TypeScript 5.7, Vite 6, Tailwind CSS v4, Recharts, React Router v7, Axios, React Hook Form, Zod, Lucide Icons |
-| **Backend** | Python 3.11+ (tested on 3.14), FastAPI, Pydantic v2, Uvicorn, SQLAlchemy 2.0, Alembic |
-| **AI / Data** | Scikit-learn (`RandomForestClassifier`, `RandomForestRegressor`), Pandas, NumPy, SciPy, Joblib |
-| **Database** | PostgreSQL (primary target schema, migrations & `psycopg2-binary`), SQLite (zero-config local fallback) |
-| **Security** | Argon2 (`argon2-cffi`) password hashing, JWT (`PyJWT`), RBAC (`user` / `admin`) |
-| **Reports** | ReportLab (PDF generation), Pillow |
-| **Testing** | Pytest + HTTPX (backend), Vitest + React Testing Library + jsdom (frontend) |
+| Frontend | React 19, TypeScript 5.7, Vite 6, Tailwind CSS v4, React Router 7, React Hook Form + Zod 3, Axios, Recharts 2, Lucide React |
+| Backend | Python 3.11+ (verified locally on Python 3.14; CI uses Python 3.12), FastAPI, Pydantic v2, SQLAlchemy 2, Alembic |
+| ML & Data | scikit-learn, pandas, NumPy, SciPy, joblib |
+| Auth & Reports | Argon2 (`argon2-cffi`), PyJWT (`HS256`), ReportLab, Pillow |
+| Database | PostgreSQL (primary target via `psycopg2-binary`), SQLite fallback for local development |
+| Testing & CI | pytest + httpx (backend), Vitest + React Testing Library + jsdom (frontend), GitHub Actions (`.github/workflows/ci.yml`) |
 
 ---
 
-## 9. System Architecture
+## Code Architecture Map
 
-Packo follows a modular monolithic architecture:
+| Capability | File Location | Key Functions / Classes |
+|---|---|---|
+| FastAPI entrypoint & routers | `backend/app/main.py` | `app`, `lifespan`, `health_check` |
+| Security & env validation | `backend/app/core/config.py`, `backend/app/core/rate_limit.py` | `Settings`, `is_development`, rate limiter |
+| Hybrid recommendation engine | `backend/app/recommendation/hybrid_engine.py` | `run_hybrid_recommendation` |
+| Food-safety gate | `backend/app/rules/food_safety_gate.py` | `evaluate_food_safety_gate`, `resolve_water_activity`, `cap_preserving_critical` |
+| Food-science rule engine | `backend/app/rules/food_science_rules.py` | `evaluate_material_rules`, `determine_target_requirements`, `DEFAULT_RULE_WEIGHTS`, `BASE_RULE_SCORE` |
+| Exact food matching | `backend/app/services/food_matcher.py` | `match_food_commodity`, `normalize_food_name` |
+| Active demo ML manager | `backend/app/ml/model_manager.py` | `MLModelManager`, `ml_manager` |
+| Synthetic demo generator | `backend/app/ml/dataset_generator.py` | `generate_synthetic_dataset`, `MATERIAL_CODES` |
+| MAP analyzer (Fick's law) | `backend/app/rules/map_analyzer.py` | `analyze_map` |
+| Shelf-life estimator (Q10 + ML) | `backend/app/services/shelf_life_service.py` | `estimate_shelf_life` |
+| Sustainability screener | `backend/app/services/sustainability_service.py` | `evaluate_sustainability` |
+| Cost comparator | `backend/app/services/cost_service.py` | `evaluate_cost` |
+| Explainability service | `backend/app/services/explanation_service.py` | `list_all_candidates`, `explain_candidate` |
+| Material catalog snapshots | `backend/app/services/material_snapshot.py` | `snapshot_material`, `hydrate_material_snapshot`, `detect_material_catalog_drift`, `MATERIAL_SNAPSHOT_SCHEMA_VERSION` |
+| What-If sensitivity service | `backend/app/services/what_if_service.py`, `backend/app/schemas/what_if.py` | `list_what_if_variables`, `run_what_if_analysis`, `assess_storage_consistency`, `WhatIfRequest` |
+| Experimental import (3A) | `backend/app/services/experimental_data_service.py`, `backend/app/models/experimental.py` | `import_experimental_file`, `approve_record`, `reject_record`, `correct_record`, `get_import_schema`, `SUPPORTED_PROPERTIES` |
+| Data quality & eligibility (3B) | `backend/app/services/experimental_quality_service.py` | `get_quality_summary`, `list_record_quality`, `get_property_eligibility`, `get_groups_summary`, `resolve_experimental_group`, `assess_record_quality` |
+| Grouped splitting (3B) | `backend/app/services/grouped_split_service.py` | `compute_grouped_split`, `preview_property_grouped_split` |
+| Experimental training (3C) | `backend/app/ml/experimental_trainer.py` | `get_training_readiness`, `train_experimental_property_model`, `list_training_runs`, `get_training_run_detail` |
+| PDF report generator | `backend/app/reports/pdf_generator.py` | ReportLab PDF export builder |
+| API route modules | `backend/app/api/` | `auth.py`, `foods.py`, `materials.py`, `recommendations.py`, `shelf_life.py`, `sustainability.py`, `cost.py`, `reports.py`, `dashboard.py`, `admin.py`, `experimental_data.py` |
+| Frontend analysis & admin UI | `frontend/src/pages/`, `frontend/src/components/` | `ResultsPage.tsx`, `WhyNotMaterialPanel.tsx`, `WhatIfPanel.tsx`, `AdminPage.tsx`, `ExperimentalDataSection.tsx`, `ExperimentalQualityPanel.tsx`, `ExperimentalTrainingPanel.tsx` |
 
-```text
-React 19 + TypeScript + Vite Frontend (http://127.0.0.1:5173)
-        │  REST / JSON + JWT Bearer Token (Axios)
-        ▼
-FastAPI Backend (http://127.0.0.1:8000)
- ├── API Routers (/api/auth, /foods, /materials, /recommendations,
- │                /shelf-life, /sustainability, /cost, /reports,
- │                /dashboard, /admin)
- ├── Three-Layer Hybrid Recommendation Engine
- │    ├── Layer A: Modular Food-Science Rules (DB-configurable)
- │    ├── Layer B: Scikit-learn RandomForest Pipeline (SYNTHETIC_DEMO_DATA)
- │    └── Layer C: Weighted Ranking (Rules + ML + Sustainability + Cost)
- ├── MAP Analyzer (Fick's Law + Headspace Depletion Time)
- ├── Shelf-Life Estimator (Q10 Approximation + Synthetic RF Signal)
- ├── Sustainability Screening & Cost Comparison Services
- ├── ReportLab PDF Generator
- └── SQLAlchemy 2.0 ORM + Alembic Migrations
-        │
-        ▼
-PostgreSQL (primary target) / SQLite (local fallback)
-```
-
-For deeper details, see [documentation/architecture.md](documentation/architecture.md).
-
----
-
-## 10. Database Design
-
-Packo uses **19 normalized relational tables** managed with SQLAlchemy 2.0 and Alembic migrations (`backend/migrations/versions/422ac6851b21_initial_schema_19_tables.py`):
-
-- **Identity & Access:** `roles`, `users`
-- **Food Knowledge Base:** `food_categories` (10), `food_commodities` (26), `food_properties`, `saved_products`
-- **Packaging Knowledge Base:** `packaging_materials` (20), `packaging_structures`, `material_properties` (58), `material_test_conditions` (9 defined in `seed_data.py`), `scientific_references` (8), `packaging_costs`
-- **Rules & Outputs:** `packaging_compatibility_rules` (10), `recommendation_sessions`, `recommendation_results`, `recommendation_specifications`, `shelf_life_predictions`, `sustainability_assessments`, `generated_reports`
-
-Foreign key constraints, unique constraints, indexes, and range check constraints (`moisture`, `fat`, `pH`, `aw`) are enforced consistently across PostgreSQL and SQLite (`PRAGMA foreign_keys=ON`). See [documentation/database-design.md](documentation/database-design.md).
+Additional project docs live in [`documentation/`](documentation/): [architecture.md](documentation/architecture.md), [database-design.md](documentation/database-design.md), [api-documentation.md](documentation/api-documentation.md), and [user-guide.md](documentation/user-guide.md).
 
 ---
 
-## 11. Authentication and Security
+## Database Design
 
-- **Required private secrets:** Backend refuses to start unless `SECRET_KEY` (32+ chars) and `DEFAULT_ADMIN_PASSWORD` (12+ chars) are supplied via environment / private `backend/.env` and do not match known public defaults or placeholders.
-- **Dev-only demo accounts & UI hints:** Seeded demo researcher account is created only in development (`ENVIRONMENT=development`/`dev`/`local`) when configured, and the login page renders demo hints only in `import.meta.env.DEV` (stripped from production builds).
-- **Rate limiting:** Sliding-window in-memory rate limits protect `POST /api/auth/login` (`10 / 60s`) and `POST /api/auth/register` (`5 / 60s`), returning HTTP `429` with `Retry-After` using direct socket peer IP.
-- **Password hashing:** Argon2 via `argon2-cffi` (never stores plaintext passwords).
-- **Authentication:** Stateless JWT tokens (`PyJWT`) passed via `Authorization: Bearer <token>`.
-- **Role-Based Access Control (RBAC):** General `user` accounts receive `403 Forbidden` on `/api/admin/*` endpoints; unauthenticated requests to protected routes receive `401 Unauthorized`.
-- **User data isolation:** Users can only view, compare, download PDFs for, or delete their own recommendation sessions and saved products.
-- **Database & API safety:** Parameterized SQLAlchemy ORM queries, Pydantic v2 input validation, centralized exception handling, and environment-configured `CORS_ORIGINS`.
+Packo uses SQLAlchemy ORM with Alembic migrations (current head: `7f3a1c9d2e04`, upgraded from `422ac6851b21`). Total tables: **22** (plus `alembic_version`).
+
+- **Core catalog & users (19 tables):** `users`, `roles`, `food_categories`, `food_commodities`, `food_properties`, `saved_products`, `scientific_references`, `packaging_materials`, `packaging_structures`, `material_test_conditions`, `material_properties`, `packaging_costs`, `packaging_compatibility_rules`, `recommendation_sessions`, `recommendation_results`, `recommendation_specifications`, `shelf_life_predictions`, `sustainability_assessments`, `generated_reports`.
+- **Stage 3A experimental foundation (3 tables):** `experimental_import_batches`, `experimental_data_records`, `data_audit_logs`.
+
+Verified live local SQLite database state (`backend/food_packaging_ai.db`, gitignored): `users=4`, `packaging_materials=20`, `material_properties=58`, `food_commodities=26`, `recommendation_sessions=6`, `recommendation_results=30`, **`experimental_import_batches=0`**, **`experimental_data_records=0`**, **`data_audit_logs=0`**.
 
 ---
 
-## 12. Project Directory Structure
+## Installation & Setup
 
-```text
-Packo/
-├── backend/
-│   ├── app/
-│   │   ├── api/            # FastAPI routers (auth, foods, materials, recommendations, etc.)
-│   │   ├── core/           # config, security (Argon2 + JWT), logging, exception handlers
-│   │   ├── database/       # SQLAlchemy Base, session, init_db
-│   │   ├── ml/             # dataset_generator.py, model_manager.py
-│   │   ├── models/         # ORM models (19 normalized tables)
-│   │   ├── recommendation/ # hybrid_engine.py
-│   │   ├── reports/        # pdf_generator.py (ReportLab)
-│   │   ├── rules/          # food_science_rules.py, map_analyzer.py
-│   │   ├── schemas/        # Pydantic v2 schemas
-│   │   ├── services/       # sustainability, cost, shelf-life services
-│   │   └── main.py         # FastAPI entry point
-│   ├── migrations/         # Alembic env, template, and initial migration
-│   ├── seed/               # seed_data.py, run_seed.py, sync_scientific_audit.py
-│   ├── tests/              # Pytest suite (auth, catalog, recommendations, reports, admin)
-│   ├── alembic.ini
-│   ├── pytest.ini
-│   └── requirements.txt
-├── documentation/
-│   ├── api-documentation.md
-│   ├── architecture.md
-│   ├── database-design.md
-│   └── user-guide.md
-├── frontend/
-│   ├── src/
-│   │   ├── charts/         # RecommendationCharts.tsx (Recharts)
-│   │   ├── components/     # BrandLogo, LoadingSpinner, ProtectedRoute
-│   │   ├── context/        # AuthContext.tsx
-│   │   ├── layouts/        # PublicLayout.tsx, AppLayout.tsx
-│   │   ├── pages/          # Landing, Login, Register, Dashboard, Analyze, Results,
-│   │   │                   # Materials, MaterialDetail, History, Compare, Profile, Admin
-│   │   ├── services/       # api.ts (Axios client + JWT interceptor)
-│   │   ├── types/          # TypeScript interfaces
-│   │   ├── utils/          # Formatting helpers
-│   │   └── __tests__/      # app.test.tsx (Vitest + RTL)
-│   ├── index.html
-│   ├── package.json
-│   ├── tsconfig*.json
-│   ├── vite.config.ts
-│   └── vitest.config.ts
-├── .env.example
-├── .gitignore
-└── README.md
-```
+All commands below use **Windows PowerShell**.
 
----
+### 1. Clone the repository
 
-## 13. Installation and Setup Instructions (Windows PowerShell)
-
-### Prerequisites
-- Python **3.11+** (tested on Python 3.14)
-- Node.js **18+** (tested on Node 22) and `npm`
-- Optional: PostgreSQL 16/18 (SQLite fallback works out of the box)
-
-### 1. Clone the Repository
 ```powershell
 git clone https://github.com/varshininalluri/Packo.git
 cd Packo
 ```
 
-### 2. Configure Environment File
-```powershell
-Copy-Item .env.example backend\.env
-```
-Edit `backend\.env` to set a strong `SECRET_KEY` and choose PostgreSQL or SQLite (see [Environment Variables Configuration](#14-environment-variables-configuration)).
+### 2. Backend setup
 
-### 3. Backend Setup, Migration, Seed & Start
 ```powershell
 cd backend
-python -m pip install -r requirements.txt
-alembic upgrade head
-python -m seed.run_seed
-uvicorn app.main:app --reload --port 8000
-```
-If updating an existing seeded database after pulling scientific audit fixes, run:
-```powershell
-python -m seed.sync_scientific_audit
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
-### 4. Frontend Setup & Start (New PowerShell Terminal)
+### 3. Configure backend environment
+
+Copy the example file into `backend\.env` and set **private** values (startup rejects missing, short, default, or placeholder values):
+
+```powershell
+Copy-Item ..\.env.example .\.env
+# Generate a strong SECRET_KEY (48+ url-safe bytes):
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+For quick local development without PostgreSQL, set `DATABASE_URL=sqlite:///./food_packaging_ai.db` in `backend\.env`.
+
+### 4. Apply Alembic migrations
+
+```powershell
+alembic upgrade head
+```
+
+Seed data (roles, 20 materials, 26 commodities, 10 rules, 8 references, bootstrap admin) initializes automatically on backend startup via `init_db()`.
+
+### 5. Frontend setup
+
+In a second PowerShell terminal:
+
 ```powershell
 cd frontend
 npm install
+```
+
+Requires Node.js compatible with Vite 6 (CI runs Node.js 22).
+
+---
+
+## Environment Configuration
+
+Key variables from [`.env.example`](.env.example):
+
+| Variable | Purpose | Notes |
+|---|---|---|
+| `APP_NAME` | API & app display title | `"Packo — Intelligent Food Packaging Recommendation System"` |
+| `ENVIRONMENT` | Runtime mode | `development` or `production` |
+| `DATABASE_URL` | SQLAlchemy connection string | PostgreSQL primary (`postgresql+psycopg2://...`), SQLite fallback (`sqlite:///./food_packaging_ai.db`) |
+| `SECRET_KEY` | JWT signing key | **Required**, minimum 32 chars; placeholders/defaults rejected on startup |
+| `DEFAULT_ADMIN_EMAIL` | Bootstrap admin email | Set your own private address |
+| `DEFAULT_ADMIN_PASSWORD` | Bootstrap admin password | **Required**, minimum 12 chars; placeholders/defaults rejected on startup |
+| `DEFAULT_DEMO_USER_EMAIL` / `DEFAULT_DEMO_USER_PASSWORD` | Optional dev-only demo user | Seeded only when `ENVIRONMENT=development` and both values are provided |
+| `CORS_ORIGINS` | Comma-separated allowed origins | Default `http://localhost:5173,http://127.0.0.1:5173` |
+| `LOGIN_RATE_LIMIT_MAX` / `LOGIN_RATE_LIMIT_WINDOW_SECONDS` | Login rate limit | Default `10` requests / `60` s per IP |
+| `REGISTER_RATE_LIMIT_MAX` / `REGISTER_RATE_LIMIT_WINDOW_SECONDS` | Register rate limit | Default `5` requests / `60` s per IP |
+| `REPORTS_DIR` / `ML_MODELS_DIR` | Local artifact paths | Defaults `./generated_reports`, `./ml_artifacts` (gitignored) |
+| `VITE_API_BASE_URL` | Frontend API base URL | Default `http://localhost:8000` (Vite also proxies `/api` to `http://localhost:8000`) |
+
+Never commit `.env`, database credentials, JWT secrets, or real passwords.
+
+---
+
+## Running the Application
+
+**Terminal 1 — Backend (FastAPI):**
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+**Terminal 2 — Frontend (Vite):**
+
+```powershell
+cd frontend
 npm run dev
 ```
 
-### 5. Local URLs
-- **Frontend Web App:** `http://127.0.0.1:5173` (or `http://localhost:5173`)
-- **Backend API:** `http://127.0.0.1:8000`
-- **Swagger / OpenAPI Docs:** `http://127.0.0.1:8000/docs`
-- **Health Check:** `http://127.0.0.1:8000/api/health`
+Local development URLs (verified in `frontend/vite.config.ts` and `backend/app/main.py`):
 
-*(Optional PostgreSQL database creation command if using PostgreSQL 18 locally:)*
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE DATABASE food_packaging_ai;"
-```
+- Frontend UI: `http://localhost:5173`
+- Backend API: `http://localhost:8000`
+- Health endpoint: `http://localhost:8000/api/health`
+- Interactive Swagger / OpenAPI docs: `http://localhost:8000/docs`
 
 ---
 
-## 14. Environment Variables Configuration
+## API Documentation
 
-Copy [`.env.example`](.env.example) to `backend/.env`. Do **not** commit `.env` files.
+Interactive OpenAPI schemas are served at `/docs` when the backend is running. Major endpoint groups:
 
-| Variable | Purpose | Example / Default |
+- **Auth (`/api/auth`):** `POST /register`, `POST /login`, `GET /me`, `PUT /me`
+- **Foods & Materials (`/api/foods`, `/api/materials`):** catalog browsing, category filters, references, saved products
+- **Recommendations (`/api/recommendations`):**
+  - `POST /analyze`, `GET ""`, `GET /{session_id}`, `POST /compare`, `DELETE /{session_id}`
+  - `GET /{session_id}/candidates`, `GET /{session_id}/explain/{material_id}` (Feature 1)
+  - `GET /what-if/variables`, `POST /{session_id}/what-if` (Feature 2)
+- **Domain Modules:** `POST /api/shelf-life/predict`, `POST /api/sustainability/analyze`, `POST /api/cost/compare`, `GET /api/reports/{id}/download`, `GET /api/dashboard/summary`
+- **Admin (`/api/admin`):** statistics, users, material updates, rule toggling/weight updates, demo ML status/retrain, references, health
+- **Experimental Data Pipeline (`/api/admin/experimental-data`, admin-only):**
+  - Stage 3A: `GET /schema`, `POST /import`, `GET /batches`, `GET /batches/{batch_id}`, `GET /records/{record_id}`, `POST /records/{record_id}/approve`, `POST /records/{record_id}/reject`, `PUT /records/{record_id}/correct`, `GET /audit-logs`
+  - Stage 3B: `GET /quality/summary`, `GET /quality/records`, `GET /quality/records/{record_id}`, `GET /quality/eligibility`, `GET /quality/eligibility/{property_name}`, `GET /quality/groups`, `GET /quality/split-preview/{property_name}`
+  - Stage 3C: `GET /training/readiness`, `POST /training/run/{property_name}`, `GET /training/runs`, `GET /training/runs/{run_id}`
+
+---
+
+## Testing & Verification
+
+Latest verified results executed against the current codebase:
+
+| Suite | Command | Verified Result |
 |---|---|---|
-| `APP_NAME` | FastAPI application title | `"Packo — Intelligent Food Packaging Recommendation System"` (configurable) |
-| `ENVIRONMENT` | Runtime mode | `development` |
-| `DEBUG` | Enable debug mode | `true` |
-| `DATABASE_URL` | SQLAlchemy DB URL | `postgresql+psycopg2://postgres:<PASSWORD>@localhost:5432/food_packaging_ai` or `sqlite:///./food_packaging_ai.db` |
-| `SECRET_KEY` | JWT signing secret | *Change to a random 32+ char secret before deploying* |
-| `JWT_ALGORITHM` | JWT algorithm | `HS256` |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token expiry duration | `1440` |
-| `CORS_ORIGINS` | Allowed frontend origins | `http://localhost:5173,http://127.0.0.1:5173` |
-| `DEFAULT_ADMIN_EMAIL` | Seeded admin email | Configured in `backend/.env` |
-| `DEFAULT_ADMIN_PASSWORD` | Seeded admin password | Override before deployment |
-| `DEFAULT_DEMO_USER_EMAIL` | Seeded demo user email | Configured in `backend/.env` |
-| `DEFAULT_DEMO_USER_PASSWORD` | Seeded demo user password | Override before deployment |
-| `REPORTS_DIR` | Generated PDF folder | `./generated_reports` |
-| `ML_MODELS_DIR` | Cached scikit-learn artifacts | `./ml_artifacts` |
-| `VITE_API_BASE_URL` | Frontend API base URL | `http://localhost:8000` (optional; Vite also proxies `/api`) |
+| Backend automated tests | `pytest backend` (inside `backend/.venv` or Python env) | **130 passed** (1521 warnings: 1 `StarletteDeprecationWarning` for `httpx`/`TestClient` and 1520 benign `sklearn.utils.parallel.delayed` joblib warnings in `test_what_if_phase5_f2.py`) |
+| Frontend unit tests | `cd frontend; npm test -- --run` | **10 passed (10)** |
+| TypeScript & production build | `cd frontend; npm run build` (`tsc -b && vite build`) | **Succeeded** (lazy-loaded chunks including `ResultsPage`, `WhyNotMaterialPanel`, `WhatIfPanel`, `AdminPage`, `ExperimentalDataSection`, `ExperimentalQualityPanel`, `ExperimentalTrainingPanel`) |
+| Alembic migration round-trip | Tested inside `test_experimental_stage3a.py` | **Passed** (`upgrade head` → `downgrade 422ac6851b21` → `upgrade head` on a temporary SQLite DB) |
+| GitHub Actions CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Configured for backend `pytest` (with ephemeral CI secrets), `npm ci`, `npm test`, and `npm run build` |
+
+*Not verified in this environment:* PostgreSQL runtime migration/execution (no local PostgreSQL service is active on ports `5432`/`5433`; SQLite fallback was used for verification).
 
 ---
 
-## 15. Demo Credentials
+## Screenshots
 
-The seed script initializes two local development accounts (kept unchanged in code/database):
+No committed application screenshot assets are currently stored under `documentation/` or `frontend/public/`. Expected placeholders for future repository captures:
 
-| Role | Email | Password |
-|---|---|---|
-| **General User** | `researcher@packsense.ai` | `User@PackSense2026!` |
-| **Administrator** | `admin@packsense.ai` | `Admin@PackSense2026!` |
-
-> [!WARNING]
-> Replace default passwords and `SECRET_KEY` via environment variables before any shared or production deployment.
+- `documentation/screenshots/landing-page.png` — *Placeholder: Landing page overview*
+- `documentation/screenshots/analyze-form.png` — *Placeholder: Multi-section food analysis input form*
+- `documentation/screenshots/results-dashboard.png` — *Placeholder: Top-5 recommendations, charts, MAP & shelf-life results*
+- `documentation/screenshots/why-not-and-what-if.png` — *Placeholder: Why Not This Material & One-Input What-If panels*
+- `documentation/screenshots/admin-experimental-pipeline.png` — *Placeholder: Admin Experimental Data (Stages 3A–3C)*
 
 ---
 
-## 16. API Documentation
+## Scientific Scope & Technical Limitations
 
-Interactive OpenAPI / Swagger documentation is available at `http://127.0.0.1:8000/docs`. Full endpoint reference is maintained in [documentation/api-documentation.md](documentation/api-documentation.md).
-
-Core route groups:
-- **Authentication:** `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/me`
-- **Food Commodities & Saved Products:** `GET /api/foods/categories`, `GET /api/foods`, `GET /api/foods/{id}`, `GET/POST/DELETE /api/foods/saved`
-- **Packaging Materials & References:** `GET /api/materials`, `GET /api/materials/{id}`, `GET /api/materials/references`
-- **Recommendations & Reports:** `POST /api/recommendations/analyze`, `GET /api/recommendations`, `GET /api/recommendations/{id}`, `DELETE /api/recommendations/{id}`, `POST /api/recommendations/compare`, `GET /api/reports/{session_id}/download`
-- **Standalone Analysis:** `POST /api/shelf-life/predict`, `POST /api/sustainability/analyze`, `POST /api/cost/compare`
-- **Dashboard & Admin:** `GET /api/dashboard/summary`, `/api/admin/statistics`, `/api/admin/materials`, `/api/admin/rules`, `/api/admin/ml-info`, `/api/admin/ml-retrain`, `/api/admin/users`, `/api/admin/health`, `/api/admin/references`
-
----
-
-## 17. Testing and Verification
-
-GitHub Actions CI (`.github/workflows/ci.yml`) runs backend `pytest`, frontend `npm test`, and `npm run build` automatically on pushes and pull requests to `main` using fresh ephemeral CI secrets (no `.env` file required).
-
-### Backend Tests (Pytest)
-```powershell
-cd backend
-pytest
-```
-Covers security startup validation, dev-only seeding, login/register rate limiting (`429`), food-safety gate blocking & conditional declarations, non-truncating critical warnings, exact food-name/alias matching, untrained ML weight re-balancing, DB rule-weight scoring, strict `sustainability_preference` validation, catalog metadata, PDF generation (`%PDF`), RBAC, and user isolation (**`56 passed, 1 warning`** Starlette `httpx2` deprecation).
-
-### Frontend Tests (Vitest) & Production Build
-```powershell
-cd frontend
-npm test
-npm run build
-```
-Covers LandingPage, dev vs non-dev LoginPage demo credential visibility, ResultsPage safety-block banner rendering, formatting utilities (**`5 passed`**), and TypeScript/Vite code-split production build (`React.lazy` + `Suspense` on feature routes and Recharts).
-
-Additional guides: [documentation/user-guide.md](documentation/user-guide.md)
+1. **Synthetic demonstration ML model:** The active recommendation classifier and shelf-life regressor are trained exclusively on `SYNTHETIC_DEMO_DATA` (1,200 heuristic-generated rows, 15 material classes; last trained `2026-12-26T10:23:13Z`). They do not represent real-world laboratory accuracy.
+2. **Zero live experimental records:** The local database currently contains `0` experimental import batches, `0` experimental records, and `0` trained experimental artifacts (`backend/app/ml/experimental_artifacts/` does not exist). All 9 properties report `not_trainable` until adequate genuine independent experimental data is imported, reviewed, and approved.
+3. **Literature, estimated, and unavailable material properties:** Seeded `OTR`, `WVTR`, and mechanical properties are sourced typical ranges, literature estimates, or marked unavailable — none are lot-specific supplier certificates or newly measured laboratory results.
+4. **Compatibility scores ≠ probabilities:** Scores (`0–100`) are weighted engineering alignment indices, not calibrated probabilities of food safety, spoilage, or packaging failure.
+5. **Shelf-life estimates ≠ safety certifications:** Q10 scaling is a narrow-range rule-of-thumb approximation blended with a synthetic demo ML signal. It does not model pathogen growth kinetics or replace real-time/accelerated shelf-life and microbiological challenge studies.
+6. **Sustainability screening ≠ formal LCA:** The 5-criterion sustainability index is a screening heuristic, not an ISO 14040/14044 Life Cycle Assessment.
+7. **Illustrative costs:** Default packaging costs are illustrative USD assumptions unless replaced with verified supplier quotes by an administrator.
+8. **MAP assumptions:** Fick's-law steady-state calculations rely on supplied or defaulted product mass, surface area, headspace volume, and respiration rates; gas mixtures must be validated experimentally per cultivar, grade, and storage temperature.
+9. **No Stage 3D governance:** Experimental model promotion, rollback, shadow routing, and activation into live recommendations are not implemented.
 
 ---
 
-## 18. Screenshots
+## Future Enhancements
 
-> *Placeholders below are ready for you to capture and add repository-hosted images (e.g., under `documentation/screenshots/`).*
-
-| Page | Preview |
-|---|---|
-| **Landing Page** | `![Packo Landing Page](documentation/screenshots/landing.png)` *(placeholder)* |
-| **Food Packaging Analyzer** | `![Packo Food Analysis Form](documentation/screenshots/analyze.png)` *(placeholder)* |
-| **Recommendation Results & Charts** | `![Packo Recommendation Results](documentation/screenshots/results.png)` *(placeholder)* |
-| **Materials Knowledge Base** | `![Packo Materials Catalog](documentation/screenshots/materials.png)` *(placeholder)* |
-| **Administrator Dashboard** | `![Packo Admin Dashboard](documentation/screenshots/admin.png)` *(placeholder)* |
+- Ingest real, multi-laboratory experimental barrier and mechanical datasets with canonical laboratory identifiers.
+- Implement **Stage 3D** governance (model registry, shadow comparison, human-approved activation, rollback, and monitoring).
+- Verify migrations and performance directly against a managed PostgreSQL instance.
+- Add UI editing forms for Stage 3A auditable record corrections (`PUT /api/admin/experimental-data/records/{id}/correct`).
+- Add committed UI screenshots under `documentation/screenshots/` and choose an explicit open-source `LICENSE` file.
+- Expand supplier-verified cost and regional recycling infrastructure data.
 
 ---
 
-## 19. Scientific Scope, Assumptions and Limitations
+## License & Acknowledgements
 
-| Data / Output Element | Status | Important Caveat |
-|---|---|---|
-| **Material OTR / WVTR / Tensile (37 records)** | `sourced_typical` | Published handbook/textbook typical ranges (not lot-certified supplier TDS values). |
-| **Composite / Bio-film Properties (17 records)** | `estimated_range` | Broad formulation-dependent estimates requiring lab verification per grade. |
-| **Porous Paper / Corrugated / LDPE Puncture (4 records)** | `unavailable` | Grade-dependent or porous; no single flat-film value asserted. |
-| **ML Pipeline (`RandomForest`)** | `SYNTHETIC_DEMO_DATA` | Trained on 1,200 synthetic heuristic rows; internal CV metrics do **not** reflect real-world accuracy. |
-| **Packaging Costs** | `illustrative_assumption` | Relative USD assumptions only until updated by an admin with supplier quotes. |
-| **Compatibility Scores (0–100)** | Engineering index | Weighted alignment score, **not** a calibrated probability. |
-| **Shelf-Life & MAP Outputs** | Estimates only | Q10 rule-of-thumb & Fick's-law steady-state approximations; **not** food-safety certifications or regulatory "Use By" guarantees. |
-| **Sustainability Score** | Screening index | **Not** an ISO 14040/14044 LCA; technical recyclability ≠ local recovery rate. |
-| **Database Mode in Local Dev** | SQLite fallback | Schema & Alembic migrations are PostgreSQL-ready; local verification ran on SQLite because no PostgreSQL service was active. |
+No `LICENSE` file is currently present in the repository root; add one before external open-source distribution to clarify reuse terms.
 
-**Key References:** Robertson (2012, CRC Press), Marsh & Bugusu (2007, *J. Food Sci.* 72(3)), Yam (Ed., 2009, Wiley), Kader (2002, UC ANR Pub. 3311), Siracusa et al. (2008, *Trends Food Sci. Technol.* 19(12)), ASTM D3985-17, ASTM F1249-20, ASTM D882-18.
-
----
-
-## 20. Future Enhancements
-
-- Replace `SYNTHETIC_DEMO_DATA` with peer-reviewed or industry experimental packaging-trial datasets.
-- Add lot-specific supplier Technical Data Sheet (TDS) and CSV import workflows (including high-RH OTR measurements and CO₂TR).
-- Incorporate Arrhenius activation-energy parameters ($E_a$, $E_p$) and water sorption isotherms for calibrated shelf-life prediction.
-- Integrate regional supplier pricing APIs and ISO 14040/14044 cradle-to-grave carbon-footprint factors (`kg CO₂e/unit`).
-- Add frontend route-level code-splitting to reduce the single production bundle size (~960 kB minified).
-- Add a formal open-source license file and CI/CD test workflows.
-
----
-
-## 21. Contributors and License
-
-- **Repository Maintainer:** NALLURI VARSHINI (`https://github.com/varshininalluri/Packo`)
-- **License:** No `LICENSE` file is currently present in the repository. Add a license file (e.g., MIT or Apache-2.0) to specify reuse terms.
+Packaging science principles referenced in seeded documentation and validation logic draw on standard food-packaging engineering textbooks and published ASTM/ISO testing frameworks (recorded individually in the `scientific_references` table and admin panel).
