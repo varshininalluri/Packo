@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '../context/AuthContext'
 import { LandingPage } from '../pages/LandingPage'
 import { LoginPage } from '../pages/LoginPage'
 import { ResultsPage } from '../pages/ResultsPage'
+import { AssistantExtractBox } from '../components/AssistantExtractBox'
+import { AnalyzePage, checkStorageTempConsistency } from '../pages/AnalyzePage'
 import { ExperimentalDataSection } from '../components/ExperimentalDataSection'
 import { ExperimentalQualityPanel } from '../components/ExperimentalQualityPanel'
 import { ExperimentalTrainingPanel } from '../components/ExperimentalTrainingPanel'
 import { WhatIfPanel } from '../components/WhatIfPanel'
 import { WhyNotMaterialPanel } from '../components/WhyNotMaterialPanel'
-import { experimentalDataApi, recommendationsApi } from '../services/api'
+import { assistantApi, experimentalDataApi, foodsApi, recommendationsApi } from '../services/api'
 import { formatBytes, formatLevel } from '../utils/format'
 
 describe('Packo Frontend Smoke Tests', () => {
@@ -815,5 +817,373 @@ describe('Packo Frontend Smoke Tests', () => {
   it('formats engineering levels and file sizes cleanly', () => {
     expect(formatLevel('very_high')).toBe('Very High')
     expect(formatBytes(2048)).toBe('2.0 KB')
+  })
+
+  it('renders AssistantExtractBox privacy notice, evidence quotes, dropped fields, and applies checked fields only', async () => {
+    vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+      available: true,
+      model: 'gemma-4-31b-it',
+      privacy_notice:
+        "Your product description is sent to Google's Gemini/Gemma API. Do not enter confidential details.",
+    })
+    vi.spyOn(assistantApi, 'extractForm').mockResolvedValueOnce({
+      model: 'gemma-4-31b-it',
+      extracted_fields: {
+        food_name: 'Strawberries',
+        storage_temp_c: 4,
+      },
+      evidence_quotes: {
+        food_name: 'Fresh strawberries',
+        storage_temp_c: 'at 4 C',
+      },
+      dropped_fields: [
+        {
+          field: 'ph_value',
+          reason: 'Dropped because the supporting words were not found verbatim in your description.',
+          evidence_quote: 'pH 3.4',
+        },
+      ],
+      missing_fields: ['water_activity', 'desired_shelf_life_days'],
+      follow_up_questions: ['What is the measured water activity (aw, 0–1)?'],
+      warnings: ['1 extracted value(s) were automatically dropped.'],
+      privacy_notice: "Your product description is sent to Google's Gemini/Gemma API.",
+      disclaimer: 'AI extraction only pre-fills editable inputs.',
+      latency_ms: 1400,
+    })
+
+    const onApply = vi.fn()
+    render(<AssistantExtractBox onApplyFields={onApply} />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/sent to Google's Gemini\/Gemma API/i)).toBeInTheDocument()
+      expect(screen.getByText(/Do not enter confidential details/i)).toBeInTheDocument()
+    })
+
+    fireEvent.change(screen.getByLabelText(/Product description/i), {
+      target: { value: 'Fresh strawberries stored chilled at 4 C.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Extract Fields/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Review Extracted Values \(2 grounded\)/i)).toBeInTheDocument()
+      expect(screen.getByText('“Fresh strawberries”')).toBeInTheDocument()
+      expect(screen.getByText('“at 4 C”')).toBeInTheDocument()
+      expect(screen.getByText(/Dropped ungrounded value\(s\) \(1\)/i)).toBeInTheDocument()
+    })
+
+    // Uncheck storage_temp_c so only food_name is applied
+    fireEvent.click(screen.getByLabelText(/Storage Temperature/i))
+    fireEvent.click(screen.getByRole('button', { name: /Apply Selected Values to Form/i }))
+
+    expect(onApply).toHaveBeenCalledTimes(1)
+    expect(onApply).toHaveBeenCalledWith({ food_name: 'Strawberries' }, [])
+    vi.restoreAllMocks()
+  })
+
+  it('tracks Default, From description, and Edited origin badges on AnalyzePage', async () => {
+    vi.spyOn(foodsApi, 'categories').mockResolvedValueOnce([])
+    vi.spyOn(foodsApi, 'list').mockResolvedValueOnce([])
+    vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+      available: true,
+      model: 'gemma-4-31b-it',
+      privacy_notice: "Your product description is sent to Google's API. Do not enter confidential details.",
+    })
+    vi.spyOn(assistantApi, 'extractForm').mockResolvedValueOnce({
+      model: 'gemma-4-31b-it',
+      extracted_fields: {
+        food_name: 'Blueberries',
+        storage_temp_c: 2,
+      },
+      evidence_quotes: {
+        food_name: 'fresh blueberries',
+        storage_temp_c: 'at 2 C',
+      },
+      dropped_fields: [],
+      missing_fields: ['ph_value'],
+      follow_up_questions: ['What is the measured pH value (0–14)?'],
+      warnings: [],
+      privacy_notice: "Your product description is sent to Google's API.",
+      disclaimer: 'AI extraction only pre-fills editable inputs.',
+      latency_ms: 900,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/app/analyze']}>
+        <AnalyzePage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Field source legend/i)).toBeInTheDocument()
+      expect(screen.getAllByText('Default').length).toBeGreaterThan(5)
+    })
+
+    fireEvent.change(screen.getByLabelText(/Product description/i), {
+      target: { value: 'fresh blueberries kept at 2 C.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Extract Fields/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Apply Selected Values to Form/i })).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Apply Selected Values to Form/i }))
+
+    await waitFor(() => {
+      expect(screen.getAllByText('From description').length).toBeGreaterThanOrEqual(3) // legend + 2 fields
+    })
+
+    // User manually edits food_name -> origin updates to Edited
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\., Strawberries, Roasted Almonds/i), {
+      target: { value: 'Organic Blueberries' },
+    })
+    await waitFor(() => {
+      expect(screen.getAllByText('Edited').length).toBeGreaterThanOrEqual(2) // legend + food_name
+    })
+    vi.restoreAllMocks()
+  })
+
+  it('shows unavailable state with Retry button and keeps Analyze form enabled on 503', async () => {
+    vi.spyOn(foodsApi, 'categories').mockResolvedValueOnce([])
+    vi.spyOn(foodsApi, 'list').mockResolvedValueOnce([])
+    vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+      available: true,
+      model: 'gemma-4-26b-a4b-it',
+      fallback_model: 'gemma-4-31b-it',
+      privacy_notice: "Your product description is sent to Google's API.",
+    })
+    const err503 = Object.assign(new Error('Service Unavailable'), {
+      isAxiosError: true,
+      response: {
+        status: 503,
+        data: { detail: 'Both the primary and fallback Gemma models are temporarily unavailable.' },
+      },
+    })
+    vi.spyOn(assistantApi, 'extractForm').mockRejectedValueOnce(err503)
+
+    render(
+      <MemoryRouter initialEntries={['/app/analyze']}>
+        <AnalyzePage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Fallback: gemma-4-31b-it/i)).toBeInTheDocument()
+    })
+
+    fireEvent.change(screen.getByLabelText(/Product description/i), {
+      target: { value: 'Fresh strawberries stored chilled at 4 C.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Extract Fields/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/AI assistant temporarily unavailable/i)).toBeInTheDocument()
+      expect(screen.getByText(/No values were fabricated/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Retry/i })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /Generate Packaging Recommendations/i })).toBeEnabled()
+    })
+    vi.restoreAllMocks()
+  })
+
+  it('shows loading state and fallback-used badge on AssistantExtractBox', async () => {
+    vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+      available: true,
+      model: 'gemma-4-26b-a4b-it',
+      fallback_model: 'gemma-4-31b-it',
+      privacy_notice: "Your product description is sent to Google's API.",
+    })
+    let resolveFn!: (v: unknown) => void
+    const pending = new Promise((res) => {
+      resolveFn = res
+    })
+    vi.spyOn(assistantApi, 'extractForm').mockReturnValueOnce(pending as Promise<never>)
+
+    render(<AssistantExtractBox onApplyFields={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText(/Product description/i), {
+      target: { value: 'Fresh blueberries stored chilled at 2 C.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Extract Fields/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/Extracting explicitly stated fields/i)
+    })
+
+    resolveFn({
+      model: 'gemma-4-31b-it',
+      fallback_used: true,
+      attempts: 3,
+      extracted_fields: { food_name: 'Blueberries' },
+      evidence_quotes: { food_name: 'Fresh blueberries' },
+      dropped_fields: [],
+      missing_fields: [],
+      follow_up_questions: [],
+      warnings: ['Primary model was temporarily unavailable; extraction completed using fallback model gemma-4-31b-it.'],
+      privacy_notice: "Your product description is sent to Google's API.",
+      disclaimer: 'AI extraction only pre-fills editable inputs.',
+      latency_ms: 4200,
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText('Fallback used')).toBeInTheDocument()
+      expect(screen.getByText(/3 attempts/i)).toBeInTheDocument()
+    })
+    vi.restoreAllMocks()
+  })
+
+  it('shows retrying hint after prolonged loading delay', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+        available: true,
+        model: 'gemini-3.1-flash-lite',
+        fallback_model: 'gemma-4-26b-a4b-it',
+        privacy_notice: "Your product description is sent to Google's Generative Language API.",
+      })
+      let resolveFn!: (v: unknown) => void
+      const pending = new Promise((res) => {
+        resolveFn = res
+      })
+      vi.spyOn(assistantApi, 'extractForm').mockReturnValueOnce(pending as Promise<never>)
+
+      await act(async () => {
+        render(<AssistantExtractBox onApplyFields={vi.fn()} />)
+      })
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText(/Product description/i), {
+          target: { value: 'Fresh cherries kept cold at 2 C.' },
+        })
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Extract Fields/i }))
+      })
+      expect(screen.getByRole('status')).toHaveTextContent(/Extracting explicitly stated fields/i)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3600)
+      })
+      expect(screen.getByRole('status')).toHaveTextContent(/retrying or trying the fallback model/i)
+
+      await act(async () => {
+        resolveFn({
+          model: 'gemini-3.1-flash-lite',
+          fallback_used: false,
+          attempts: 2,
+          extracted_fields: { food_name: 'Cherries' },
+          evidence_quotes: { food_name: 'Fresh cherries' },
+          dropped_fields: [],
+          missing_fields: [],
+          follow_up_questions: [],
+          warnings: [],
+          privacy_notice: "Your product description is sent to Google's Generative Language API.",
+          disclaimer: 'AI extraction only pre-fills editable inputs.',
+          latency_ms: 4000,
+        })
+      })
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('blocks AnalyzePage submission until required defaults are confirmed', async () => {
+    vi.spyOn(foodsApi, 'categories').mockResolvedValueOnce([])
+    vi.spyOn(foodsApi, 'list').mockResolvedValueOnce([])
+    vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+      available: false,
+      model: 'gemini-3.1-flash-lite',
+      fallback_model: 'gemma-4-26b-a4b-it',
+      privacy_notice: "Your product description is sent to Google's Generative Language API.",
+      reason: 'Not configured.',
+    })
+    const analyzeSpy = vi.spyOn(recommendationsApi, 'analyze').mockResolvedValueOnce({ id: 123 } as never)
+
+    render(
+      <MemoryRouter initialEntries={['/app/analyze']}>
+        <AnalyzePage />
+      </MemoryRouter>
+    )
+
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\., Strawberries, Roasted Almonds/i), {
+      target: { value: 'Fresh Strawberries' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Generate Packaging Recommendations/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/Please choose or confirm these product-specific defaults/i)).toBeInTheDocument()
+      expect(analyzeSpy).not.toHaveBeenCalled()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm defaults/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Generate Packaging Recommendations/i }))
+
+    await waitFor(() => {
+      expect(analyzeSpy).toHaveBeenCalledTimes(1)
+    })
+    vi.restoreAllMocks()
+  })
+
+  it('warns and blocks mismatched storage temperature vs storage type on AnalyzePage', async () => {
+    expect(checkStorageTempConsistency('chilled', 30).consistent).toBe(false)
+    expect(checkStorageTempConsistency('frozen', 5).consistent).toBe(false)
+    expect(checkStorageTempConsistency('ambient', 2).consistent).toBe(false)
+    expect(checkStorageTempConsistency('chilled', 4).consistent).toBe(true)
+    expect(checkStorageTempConsistency('frozen', -18).consistent).toBe(true)
+    expect(checkStorageTempConsistency('ambient', 22).consistent).toBe(true)
+
+    vi.spyOn(foodsApi, 'categories').mockResolvedValueOnce([])
+    vi.spyOn(foodsApi, 'list').mockResolvedValueOnce([])
+    vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+      available: false,
+      model: 'gemini-3.1-flash-lite',
+      fallback_model: 'gemma-4-26b-a4b-it',
+      privacy_notice: "Your product description is sent to Google's Generative Language API.",
+      reason: 'Not configured.',
+    })
+    const analyzeSpy = vi.spyOn(recommendationsApi, 'analyze').mockResolvedValueOnce({ id: 124 } as never)
+
+    render(
+      <MemoryRouter initialEntries={['/app/analyze']}>
+        <AnalyzePage />
+      </MemoryRouter>
+    )
+
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\., Strawberries, Roasted Almonds/i), {
+      target: { value: 'Fresh Berries' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Confirm defaults/i }))
+    const tempInput = screen.getByDisplayValue('4')
+    fireEvent.change(tempInput, { target: { value: '30' } })
+
+    await waitFor(() => {
+      expect(screen.getByText(/Storage mismatch: 'chilled'/i)).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Generate Packaging Recommendations/i }))
+    await waitFor(() => {
+      expect(analyzeSpy).not.toHaveBeenCalled()
+    })
+    vi.restoreAllMocks()
+  })
+
+  it('keeps Analyze form usable when AI assistant is unavailable', async () => {
+    vi.spyOn(foodsApi, 'categories').mockResolvedValueOnce([])
+    vi.spyOn(foodsApi, 'list').mockResolvedValueOnce([])
+    vi.spyOn(assistantApi, 'status').mockResolvedValueOnce({
+      available: false,
+      model: 'gemma-4-31b-it',
+      privacy_notice: "Your product description is sent to Google's API.",
+      reason: 'GEMMA_API_KEY is not configured.',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/app/analyze']}>
+        <AnalyzePage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/AI extraction is currently unavailable/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Generate Packaging Recommendations/i })).toBeEnabled()
+    })
+    vi.restoreAllMocks()
   })
 })

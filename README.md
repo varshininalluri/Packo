@@ -315,6 +315,31 @@ The test suites cover authentication, authorization, food-safety validation, rec
 
 ---
 
+## AI-Assisted Form Filling (Feature 1)
+
+The Analyze page includes an optional text box where you can describe a product in plain words to pre-fill editable form fields for review (`POST /api/assistant/extract-form`).
+
+- Extracts only explicitly stated values with exact supporting quotes from your description; ungrounded values are dropped and missing fields stay blank.
+- Never chooses or ranks packaging materials, sets OTR/WVTR values, estimates shelf life, or decides food safety.
+- Marks whether each form field is a pre-filled default, extracted from your description, edited by you, loaded from a preset, or explicitly confirmed.
+- If no API key is configured or the API is unavailable, the manual Analyze form continues to work normally.
+
+> **Privacy notice:** Product descriptions submitted through this helper are sent to **Google's Generative Language API** (default model `gemini-3.1-flash-lite`, fallback `gemma-4-26b-a4b-it`). Do not enter confidential, proprietary, trade-secret, or personal details.
+
+### Environment Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMMA_API_KEY` | *(blank)* | Google API key; leave blank to disable the helper |
+| `GEMMA_MODEL` | `gemini-3.1-flash-lite` | Primary extraction model |
+| `GEMMA_FALLBACK_MODEL` | `gemma-4-26b-a4b-it` | Fallback model on temporary `503`/`429` or transport errors |
+| `GEMMA_TIMEOUT_SECONDS` | `20` | Per-attempt timeout (seconds) |
+| `GEMMA_TOTAL_DEADLINE_SECONDS` | `45` | Strict overall deadline across retries and fallback |
+| `GEMMA_MAX_RETRIES_PER_MODEL` | `1` | Bounded retries per model with exponential backoff and jitter |
+| `AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_SECONDS` | `15` / `60` | Per-user rate limit for extraction requests |
+
+---
+
 ## Scientific Scope & Technical Boundaries
 
 Packo is a decision-support and engineering-analysis platform. Its outputs must be interpreted within the limitations of the underlying data and calculation methods.

@@ -1,16 +1,53 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useForm, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { AlertCircle, FlaskConical, Info, Loader2, Sparkles } from 'lucide-react'
+import { AssistantExtractBox } from '../components/AssistantExtractBox'
 import { extractErrorMessage, foodsApi, recommendationsApi } from '../services/api'
-import type { FoodCategory, FoodCommodity } from '../types'
+import type { FieldOrigin, FoodCategory, FoodCommodity } from '../types'
 
 const optNum = z.preprocess(
   (v) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? undefined : Number(v)),
   z.number().optional()
 )
+
+export const STORAGE_TEMP_BANDS: Record<
+  'ambient' | 'chilled' | 'frozen',
+  { min?: number; max?: number; label: string }
+> = {
+  frozen: { max: -10, label: '≤ −10°C (typical commercial deep-freeze ≈ −18°C)' },
+  chilled: { min: 0, max: 8, label: '0–8°C (high-risk meats/fish often require ≤ 3–4°C)' },
+  ambient: { min: 15, max: 30, label: '15–30°C (typical conditioned room-temperature range)' },
+}
+
+export function checkStorageTempConsistency(
+  storageType: 'ambient' | 'chilled' | 'frozen',
+  tempC: number
+): { consistent: boolean; expectedLabel: string; message: string | null } {
+  const band = STORAGE_TEMP_BANDS[storageType]
+  if (Number.isNaN(tempC)) {
+    return { consistent: false, expectedLabel: band.label, message: 'Enter a valid numeric storage temperature (°C).' }
+  }
+  const belowMin = band.min !== undefined && tempC < band.min
+  const aboveMax = band.max !== undefined && tempC > band.max
+  if (!belowMin && !aboveMax) {
+    return { consistent: true, expectedLabel: band.label, message: null }
+  }
+  return {
+    consistent: false,
+    expectedLabel: band.label,
+    message: `Storage mismatch: '${storageType}' expects ${band.label}, but ${tempC}°C was entered. Update the storage type or temperature before analyzing.`,
+  }
+}
+
+const REQUIRED_CONFIRM_FIELDS: Array<{ key: 'food_category' | 'processing_condition' | 'storage_temp_c' | 'relative_humidity_pct'; label: string }> = [
+  { key: 'food_category', label: 'Food Category' },
+  { key: 'processing_condition', label: 'Processing Condition' },
+  { key: 'storage_temp_c', label: 'Storage Temperature (°C)' },
+  { key: 'relative_humidity_pct', label: 'Relative Humidity (%)' },
+]
 
 const analysisSchema = z.object({
   food_name: z.string().min(2, 'Enter a food product name (min 2 chars)'),
@@ -52,12 +89,80 @@ const analysisSchema = z.object({
   thermal_process_authority: z.string().optional(),
   thermal_process_details: z.string().optional(),
   save_product: z.boolean(),
+}).superRefine((data, ctx) => {
+  const check = checkStorageTempConsistency(data.storage_type, data.storage_temp_c)
+  if (!check.consistent && check.message) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['storage_temp_c'],
+      message: check.message,
+    })
+  }
 })
 
 type AnalysisFormValues = z.infer<typeof analysisSchema>
 
 const inputCls =
   'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532d] focus:outline-none focus:ring-2 focus:ring-emerald-100'
+
+const INITIAL_DEFAULT_ORIGINS: Partial<Record<keyof AnalysisFormValues, FieldOrigin>> = {
+  food_category: 'default',
+  processing_condition: 'default',
+  moisture_content_pct: 'default',
+  fat_content_pct: 'default',
+  ph_value: 'default',
+  water_activity: 'default',
+  microbial_risk: 'default',
+  oxygen_sensitivity: 'default',
+  light_sensitivity: 'default',
+  moisture_sensitivity: 'default',
+  oxidation_sensitivity: 'default',
+  desired_shelf_life_days: 'default',
+  storage_temp_c: 'default',
+  relative_humidity_pct: 'default',
+  storage_type: 'default',
+  exposure_to_sunlight: 'default',
+  transport_duration_hours: 'default',
+  transport_type: 'default',
+  mechanical_handling_intensity: 'default',
+  vibration_impact_exposure: 'default',
+  sustainability_preference: 'default',
+  recyclability_requirement: 'default',
+  biodegradable_preference: 'default',
+}
+
+const ORIGIN_STYLES: Record<FieldOrigin, { label: string; cls: string }> = {
+  default: { label: 'Default', cls: 'border-slate-200 bg-slate-100 text-slate-600' },
+  ai_extracted: { label: 'From description', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+  user_edited: { label: 'Edited', cls: 'border-blue-200 bg-blue-50 text-blue-800' },
+  preset: { label: 'Preset', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
+  confirmed: { label: 'Confirmed', cls: 'border-indigo-200 bg-indigo-50 text-indigo-800' },
+}
+
+function OriginBadge({ origin, needsConfirm, onConfirm }: { origin?: FieldOrigin; needsConfirm?: boolean; onConfirm?: () => void }) {
+  if (!origin) return null
+  const cfg = ORIGIN_STYLES[origin]
+  return (
+    <span className="ml-1.5 inline-flex items-center gap-1 align-middle">
+      <span
+        className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+          needsConfirm ? 'border-amber-300 bg-amber-50 text-amber-900' : cfg.cls
+        }`}
+      >
+        {needsConfirm ? 'Default — confirm' : cfg.label}
+      </span>
+      {needsConfirm && onConfirm && (
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="rounded border border-amber-400 bg-white px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-900 hover:bg-amber-100 cursor-pointer"
+        >
+          Confirm
+        </button>
+      )}
+    </span>
+  )
+}
 
 export function AnalyzePage() {
   const navigate = useNavigate()
@@ -68,12 +173,17 @@ export function AnalyzePage() {
   const [commodities, setCommodities] = useState<FoodCommodity[]>([])
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [fieldOrigins, setFieldOrigins] = useState<Partial<Record<keyof AnalysisFormValues, FieldOrigin>>>(
+    INITIAL_DEFAULT_ORIGINS
+  )
+  const suppressOriginWatchRef = useRef(false)
 
   const {
     register,
     handleSubmit,
     watch,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<AnalysisFormValues>({
     resolver: zodResolver(analysisSchema) as unknown as Resolver<AnalysisFormValues>,
@@ -120,14 +230,55 @@ export function AnalyzePage() {
   }, [])
 
   useEffect(() => {
+    const subscription = watch((_values, info) => {
+      if (suppressOriginWatchRef.current) return
+      if (info.type === 'change' && info.name) {
+        const key = info.name as keyof AnalysisFormValues
+        setFieldOrigins((prev) => (prev[key] === 'user_edited' ? prev : { ...prev, [key]: 'user_edited' }))
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [watch])
+
+  useEffect(() => {
     if (presetPayload) {
+      suppressOriginWatchRef.current = true
       reset({ ...(presetPayload as Partial<AnalysisFormValues>) })
+      const nextOrigins: Partial<Record<keyof AnalysisFormValues, FieldOrigin>> = { ...INITIAL_DEFAULT_ORIGINS }
+      for (const [k, v] of Object.entries(presetPayload)) {
+        if (v !== undefined && v !== null && v !== '') {
+          nextOrigins[k as keyof AnalysisFormValues] = 'preset'
+        }
+      }
+      setFieldOrigins(nextOrigins)
+      queueMicrotask(() => {
+        suppressOriginWatchRef.current = false
+      })
     }
   }, [presetPayload, reset])
 
   const selectedCategory = watch('food_category')
   const selectedProcessing = watch('processing_condition')
   const selectedStorage = watch('storage_type')
+  const enteredTempC = Number(watch('storage_temp_c'))
+  const storageConsistency = checkStorageTempConsistency(selectedStorage, enteredTempC)
+  const unconfirmedRequired = REQUIRED_CONFIRM_FIELDS.filter((f) => fieldOrigins[f.key] === 'default')
+
+  const confirmField = (key: keyof AnalysisFormValues) => {
+    setFieldOrigins((prev) => ({ ...prev, [key]: 'confirmed' }))
+    setSubmitError('')
+  }
+
+  const confirmAllRequiredDefaults = () => {
+    setFieldOrigins((prev) => {
+      const next = { ...prev }
+      for (const f of REQUIRED_CONFIRM_FIELDS) {
+        if (next[f.key] === 'default') next[f.key] = 'confirmed'
+      }
+      return next
+    })
+    setSubmitError('')
+  }
   const enteredPh = Number(watch('ph_value') ?? 6)
   const enteredAw = watch('water_activity')
   const isFreshProduce =
@@ -142,6 +293,7 @@ export function AnalyzePage() {
     const c = commodities.find((x) => x.id === Number(idStr))
     if (!c) return
     const p = c.properties
+    suppressOriginWatchRef.current = true
     reset({
       food_name: c.name,
       food_category: c.category_name,
@@ -176,9 +328,63 @@ export function AnalyzePage() {
       headspace_volume_l: c.processing_condition === 'fresh' ? 0.7 : undefined,
       save_product: false,
     })
+    setFieldOrigins({
+      ...INITIAL_DEFAULT_ORIGINS,
+      food_name: 'preset',
+      food_category: 'preset',
+      variety: c.variety ? 'preset' : undefined,
+      processing_condition: 'preset',
+      product_description: c.description ? 'preset' : undefined,
+      moisture_content_pct: p?.moisture_content_pct !== undefined && p?.moisture_content_pct !== null ? 'preset' : 'default',
+      fat_content_pct: p?.fat_content_pct !== undefined && p?.fat_content_pct !== null ? 'preset' : 'default',
+      ph_value: p?.ph_value !== undefined && p?.ph_value !== null ? 'preset' : 'default',
+      water_activity: p?.water_activity !== undefined && p?.water_activity !== null ? 'preset' : undefined,
+      microbial_risk: p?.microbial_risk ? 'preset' : 'default',
+      respiration_rate_ml_o2_kg_h: p?.respiration_rate_ml_o2_kg_h !== undefined && p?.respiration_rate_ml_o2_kg_h !== null ? 'preset' : undefined,
+      respiration_rate_ml_co2_kg_h: p?.respiration_rate_ml_co2_kg_h !== undefined && p?.respiration_rate_ml_co2_kg_h !== null ? 'preset' : undefined,
+      oxygen_sensitivity: p?.oxygen_sensitivity ? 'preset' : 'default',
+      light_sensitivity: p?.light_sensitivity ? 'preset' : 'default',
+      moisture_sensitivity: p?.moisture_sensitivity ? 'preset' : 'default',
+      oxidation_sensitivity: p?.oxidation_sensitivity ? 'preset' : 'default',
+      desired_shelf_life_days: 'preset',
+      storage_temp_c: 'preset',
+      relative_humidity_pct: 'preset',
+      storage_type: 'preset',
+      transport_type: 'preset',
+      product_mass_kg: c.processing_condition === 'fresh' ? 'preset' : undefined,
+      package_surface_area_m2: c.processing_condition === 'fresh' ? 'preset' : undefined,
+      headspace_volume_l: c.processing_condition === 'fresh' ? 'preset' : undefined,
+    })
+    queueMicrotask(() => {
+      suppressOriginWatchRef.current = false
+    })
+  }
+
+  const handleApplyAiFields = (values: Record<string, unknown>, editedKeys: string[]) => {
+    const editedSet = new Set(editedKeys)
+    suppressOriginWatchRef.current = true
+    const nextOrigins: Partial<Record<keyof AnalysisFormValues, FieldOrigin>> = { ...fieldOrigins }
+    for (const [k, v] of Object.entries(values)) {
+      const key = k as keyof AnalysisFormValues
+      setValue(key, v as never, { shouldValidate: true, shouldDirty: true })
+      nextOrigins[key] = editedSet.has(k) ? 'user_edited' : 'ai_extracted'
+    }
+    setFieldOrigins(nextOrigins)
+    queueMicrotask(() => {
+      suppressOriginWatchRef.current = false
+    })
   }
 
   const onSubmit = async (values: AnalysisFormValues) => {
+    const missingConfirm = REQUIRED_CONFIRM_FIELDS.filter((f) => fieldOrigins[f.key] === 'default')
+    if (missingConfirm.length > 0) {
+      setSubmitError(
+        `Please choose or confirm these product-specific defaults before analyzing: ${missingConfirm
+          .map((f) => f.label)
+          .join(', ')}.`
+      )
+      return
+    }
     setSubmitError('')
     setSubmitting(true)
     try {
@@ -223,6 +429,17 @@ export function AnalyzePage() {
         </div>
       </div>
 
+      <AssistantExtractBox onApplyFields={handleApplyAiFields} />
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px] text-slate-600">
+        <span className="font-semibold text-slate-700">Field source legend:</span>
+        <span><OriginBadge origin="default" /> Pre-filled default value</span>
+        <span><OriginBadge origin="ai_extracted" /> Extracted from your description</span>
+        <span><OriginBadge origin="user_edited" /> Typed or edited by you</span>
+        <span><OriginBadge origin="preset" /> Loaded from reference commodity</span>
+        <span><OriginBadge origin="confirmed" /> Default confirmed by you</span>
+      </div>
+
       {submitError && (
         <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
           <AlertCircle className="h-4.5 w-4.5 shrink-0 mt-0.5" />
@@ -238,12 +455,12 @@ export function AnalyzePage() {
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="lg:col-span-2">
-              <label className="text-xs font-semibold text-slate-700">Food Commodity Name *</label>
+              <label className="text-xs font-semibold text-slate-700">Food Commodity Name *<OriginBadge origin={fieldOrigins.food_name} /></label>
               <input {...register('food_name')} className={inputCls} placeholder="e.g., Strawberries, Roasted Almonds" />
               {errors.food_name && <p className="mt-1 text-xs text-red-600">{errors.food_name.message}</p>}
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Food Category *</label>
+              <label className="text-xs font-semibold text-slate-700">Food Category *<OriginBadge origin={fieldOrigins.food_category} needsConfirm={fieldOrigins.food_category === 'default'} onConfirm={() => confirmField('food_category')} /></label>
               <select {...register('food_category')} className={inputCls}>
                 {categories.length > 0
                   ? categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)
@@ -253,7 +470,7 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Processing Condition *</label>
+              <label className="text-xs font-semibold text-slate-700">Processing Condition *<OriginBadge origin={fieldOrigins.processing_condition} needsConfirm={fieldOrigins.processing_condition === 'default'} onConfirm={() => confirmField('processing_condition')} /></label>
               <select {...register('processing_condition')} className={inputCls}>
                 <option value="fresh">Fresh</option>
                 <option value="processed">Processed</option>
@@ -263,11 +480,11 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Specific Variety</label>
+              <label className="text-xs font-semibold text-slate-700">Specific Variety<OriginBadge origin={fieldOrigins.variety} /></label>
               <input {...register('variety')} className={inputCls} placeholder="e.g., Alphonso, Whole salted" />
             </div>
             <div className="sm:col-span-1 lg:col-span-3">
-              <label className="text-xs font-semibold text-slate-700">Product Description</label>
+              <label className="text-xs font-semibold text-slate-700">Product Description<OriginBadge origin={fieldOrigins.product_description} /></label>
               <input {...register('product_description')} className={inputCls} placeholder="Optional notes on formulation, cut style, oil glaze, etc." />
             </div>
           </div>
@@ -280,29 +497,29 @@ export function AnalyzePage() {
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="text-xs font-semibold text-slate-700">Moisture Content (%) *</label>
+              <label className="text-xs font-semibold text-slate-700">Moisture Content (%) *<OriginBadge origin={fieldOrigins.moisture_content_pct} /></label>
               <input type="number" step="0.1" {...register('moisture_content_pct')} className={inputCls} />
               <p className="mt-1 text-[11px] text-slate-500">0–100% wet basis</p>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Oil / Fat Content (%) *</label>
+              <label className="text-xs font-semibold text-slate-700">Oil / Fat Content (%) *<OriginBadge origin={fieldOrigins.fat_content_pct} /></label>
               <input type="number" step="0.1" {...register('fat_content_pct')} className={inputCls} />
               <p className="mt-1 text-[11px] text-slate-500">&gt;10% triggers lipid oxidation checks</p>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">pH Value (0–14) *</label>
+              <label className="text-xs font-semibold text-slate-700">pH Value (0–14) *<OriginBadge origin={fieldOrigins.ph_value} /></label>
               <input type="number" step="0.1" {...register('ph_value')} className={inputCls} />
               <p className="mt-1 text-[11px] text-slate-500">≤4.2 acidic · 4.6–7 low-acid</p>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Water Activity (aw, 0–1)</label>
+              <label className="text-xs font-semibold text-slate-700">Water Activity (aw, 0–1)<OriginBadge origin={fieldOrigins.water_activity} /></label>
               <input type="number" step="0.01" {...register('water_activity')} className={inputCls} placeholder="Measured aw (e.g., 0.35 or 0.98)" />
               <p className="mt-1 text-[11px] text-slate-500">
                 Measured aw preferred. If unknown, Packo applies a conservative policy (never estimates aw from moisture).
               </p>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Initial Microbial Risk</label>
+              <label className="text-xs font-semibold text-slate-700">Initial Microbial Risk<OriginBadge origin={fieldOrigins.microbial_risk} /></label>
               <select {...register('microbial_risk')} className={inputCls}>
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -310,7 +527,7 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Oxygen Sensitivity</label>
+              <label className="text-xs font-semibold text-slate-700">Oxygen Sensitivity<OriginBadge origin={fieldOrigins.oxygen_sensitivity} /></label>
               <select {...register('oxygen_sensitivity')} className={inputCls}>
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -318,7 +535,7 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Light Sensitivity</label>
+              <label className="text-xs font-semibold text-slate-700">Light Sensitivity<OriginBadge origin={fieldOrigins.light_sensitivity} /></label>
               <select {...register('light_sensitivity')} className={inputCls}>
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -326,7 +543,7 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Moisture Sensitivity</label>
+              <label className="text-xs font-semibold text-slate-700">Moisture Sensitivity<OriginBadge origin={fieldOrigins.moisture_sensitivity} /></label>
               <select {...register('moisture_sensitivity')} className={inputCls}>
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -334,7 +551,7 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Oxidation Sensitivity</label>
+              <label className="text-xs font-semibold text-slate-700">Oxidation Sensitivity<OriginBadge origin={fieldOrigins.oxidation_sensitivity} /></label>
               <select {...register('oxidation_sensitivity')} className={inputCls}>
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -354,23 +571,23 @@ export function AnalyzePage() {
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">O₂ Resp. Rate (mL/kg·h)</label>
+                  <label className="text-xs font-semibold text-slate-700">O₂ Resp. Rate (mL/kg·h)<OriginBadge origin={fieldOrigins.respiration_rate_ml_o2_kg_h} /></label>
                   <input type="number" step="0.1" {...register('respiration_rate_ml_o2_kg_h')} className={inputCls} placeholder="e.g., 22" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">CO₂ Resp. Rate (mL/kg·h)</label>
+                  <label className="text-xs font-semibold text-slate-700">CO₂ Resp. Rate (mL/kg·h)<OriginBadge origin={fieldOrigins.respiration_rate_ml_co2_kg_h} /></label>
                   <input type="number" step="0.1" {...register('respiration_rate_ml_co2_kg_h')} className={inputCls} placeholder="e.g., 24" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Product Mass (kg)</label>
+                  <label className="text-xs font-semibold text-slate-700">Product Mass (kg)<OriginBadge origin={fieldOrigins.product_mass_kg} /></label>
                   <input type="number" step="0.05" {...register('product_mass_kg')} className={inputCls} placeholder="0.5" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Headspace Volume (L)</label>
+                  <label className="text-xs font-semibold text-slate-700">Headspace Volume (L)<OriginBadge origin={fieldOrigins.headspace_volume_l} /></label>
                   <input type="number" step="0.1" {...register('headspace_volume_l')} className={inputCls} placeholder="0.7" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Surface Area (m²)</label>
+                  <label className="text-xs font-semibold text-slate-700">Surface Area (m²)<OriginBadge origin={fieldOrigins.package_surface_area_m2} /></label>
                   <input type="number" step="0.01" {...register('package_surface_area_m2')} className={inputCls} placeholder="0.08" />
                 </div>
               </div>
@@ -386,11 +603,11 @@ export function AnalyzePage() {
             </h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-semibold text-slate-700">Desired Shelf Life (days) *</label>
+                <label className="text-xs font-semibold text-slate-700">Desired Shelf Life (days) *<OriginBadge origin={fieldOrigins.desired_shelf_life_days} /></label>
                 <input type="number" {...register('desired_shelf_life_days')} className={inputCls} />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700">Storage Type *</label>
+                <label className="text-xs font-semibold text-slate-700">Storage Type *<OriginBadge origin={fieldOrigins.storage_type} /></label>
                 <select {...register('storage_type')} className={inputCls}>
                   <option value="ambient">Ambient</option>
                   <option value="chilled">Chilled</option>
@@ -398,16 +615,26 @@ export function AnalyzePage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700">Storage Temperature (°C) *</label>
+                <label className="text-xs font-semibold text-slate-700">Storage Temperature (°C) *<OriginBadge origin={fieldOrigins.storage_temp_c} needsConfirm={fieldOrigins.storage_temp_c === 'default'} onConfirm={() => confirmField('storage_temp_c')} /></label>
                 <input type="number" step="0.5" {...register('storage_temp_c')} className={inputCls} />
+                {errors.storage_temp_c && <p className="mt-1 text-xs text-red-600">{errors.storage_temp_c.message}</p>}
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700">Relative Humidity (%) *</label>
+                <label className="text-xs font-semibold text-slate-700">Relative Humidity (%) *<OriginBadge origin={fieldOrigins.relative_humidity_pct} needsConfirm={fieldOrigins.relative_humidity_pct === 'default'} onConfirm={() => confirmField('relative_humidity_pct')} /></label>
                 <input type="number" step="1" {...register('relative_humidity_pct')} className={inputCls} />
               </div>
+              {!storageConsistency.consistent && storageConsistency.message && (
+                <div
+                  role="alert"
+                  className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-700" />
+                  <span>{storageConsistency.message}</span>
+                </div>
+              )}
               <label className="sm:col-span-2 flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                 <input type="checkbox" {...register('exposure_to_sunlight')} className="h-4 w-4 accent-[#14532d]" />
-                Exposed to retail lighting / direct sunlight
+                Exposed to retail lighting / direct sunlight<OriginBadge origin={fieldOrigins.exposure_to_sunlight} />
               </label>
             </div>
           </section>
@@ -418,11 +645,11 @@ export function AnalyzePage() {
             </h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-semibold text-slate-700">Transport Duration (hours)</label>
+                <label className="text-xs font-semibold text-slate-700">Transport Duration (hours)<OriginBadge origin={fieldOrigins.transport_duration_hours} /></label>
                 <input type="number" step="1" {...register('transport_duration_hours')} className={inputCls} />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700">Transport Type</label>
+                <label className="text-xs font-semibold text-slate-700">Transport Type<OriginBadge origin={fieldOrigins.transport_type} /></label>
                 <select {...register('transport_type')} className={inputCls}>
                   <option value="road_ambient">Road (Ambient)</option>
                   <option value="road_refrigerated">Road (Refrigerated / Reefer)</option>
@@ -432,7 +659,7 @@ export function AnalyzePage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700">Mechanical Handling Intensity</label>
+                <label className="text-xs font-semibold text-slate-700">Mechanical Handling Intensity<OriginBadge origin={fieldOrigins.mechanical_handling_intensity} /></label>
                 <select {...register('mechanical_handling_intensity')} className={inputCls}>
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
@@ -440,7 +667,7 @@ export function AnalyzePage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-700">Vibration & Impact Exposure</label>
+                <label className="text-xs font-semibold text-slate-700">Vibration & Impact Exposure<OriginBadge origin={fieldOrigins.vibration_impact_exposure} /></label>
                 <select {...register('vibration_impact_exposure')} className={inputCls}>
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
@@ -458,7 +685,7 @@ export function AnalyzePage() {
           </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <label className="text-xs font-semibold text-slate-700">Preferred Packaging Format</label>
+              <label className="text-xs font-semibold text-slate-700">Preferred Packaging Format<OriginBadge origin={fieldOrigins.preferred_packaging_type} /></label>
               <select {...register('preferred_packaging_type')} className={inputCls}>
                 <option value="">No preference</option>
                 <option value="pouch">Flexible Pouch</option>
@@ -471,11 +698,11 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Max Unit Cost (USD / pack)</label>
+              <label className="text-xs font-semibold text-slate-700">Max Unit Cost (USD / pack)<OriginBadge origin={fieldOrigins.max_packaging_cost_usd} /></label>
               <input type="number" step="0.01" {...register('max_packaging_cost_usd')} className={inputCls} placeholder="e.g., 0.12" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Optimization Priority</label>
+              <label className="text-xs font-semibold text-slate-700">Optimization Priority<OriginBadge origin={fieldOrigins.sustainability_preference} /></label>
               <select {...register('sustainability_preference')} className={inputCls}>
                 <option value="balanced">Balanced (Barrier + Eco + Cost)</option>
                 <option value="high">Sustainability Priority</option>
@@ -483,7 +710,7 @@ export function AnalyzePage() {
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700">Override Unit Weight (g)</label>
+              <label className="text-xs font-semibold text-slate-700">Override Unit Weight (g)<OriginBadge origin={fieldOrigins.packaging_weight_g} /></label>
               <input type="number" step="1" {...register('packaging_weight_g')} className={inputCls} placeholder="Uses default if blank" />
             </div>
           </div>
@@ -491,11 +718,11 @@ export function AnalyzePage() {
           <div className="mt-4 flex flex-wrap gap-6">
             <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <input type="checkbox" {...register('recyclability_requirement')} className="h-4 w-4 accent-[#14532d]" />
-              Prioritize recyclable materials
+              Prioritize recyclable materials<OriginBadge origin={fieldOrigins.recyclability_requirement} />
             </label>
             <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <input type="checkbox" {...register('biodegradable_preference')} className="h-4 w-4 accent-[#14532d]" />
-              Consider biodegradable / bio-based options
+              Consider biodegradable / bio-based options<OriginBadge origin={fieldOrigins.biodegradable_preference} />
             </label>
             <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
               <input type="checkbox" {...register('save_product')} className="h-4 w-4 accent-[#14532d]" />
@@ -553,6 +780,28 @@ export function AnalyzePage() {
               </div>
             )}
           </section>
+        )}
+
+        {unconfirmedRequired.length > 0 && (
+          <div
+            role="note"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+              <span>
+                <strong>Confirm required defaults before analyzing:</strong>{' '}
+                {unconfirmedRequired.map((f) => f.label).join(', ')} are still set to pre-filled defaults. Change them, load a preset, extract from a description, or confirm them explicitly.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={confirmAllRequiredDefaults}
+              className="shrink-0 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              Confirm defaults
+            </button>
+          </div>
         )}
 
         <div className="flex items-center justify-end gap-3">

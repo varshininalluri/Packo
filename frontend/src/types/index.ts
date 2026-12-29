@@ -977,3 +977,34 @@ export interface ExperimentalTrainingReport {
   }
   disclaimer: string
 }
+
+export type FieldOrigin = 'default' | 'ai_extracted' | 'user_edited' | 'preset' | 'confirmed'
+
+export interface AssistantStatusResponse {
+  available: boolean
+  model: string
+  fallback_model?: string | null
+  privacy_notice: string
+  reason?: string | null
+}
+
+export interface DroppedFieldInfo {
+  field: string
+  reason: string
+  evidence_quote?: string | null
+}
+
+export interface ExtractFormResponse {
+  model: string
+  fallback_used?: boolean
+  attempts?: number
+  extracted_fields: Record<string, unknown>
+  evidence_quotes: Record<string, string>
+  dropped_fields: DroppedFieldInfo[]
+  missing_fields: string[]
+  follow_up_questions: string[]
+  warnings: string[]
+  privacy_notice: string
+  disclaimer: string
+  latency_ms: number
+}

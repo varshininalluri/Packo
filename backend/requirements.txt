@@ -10,7 +10,7 @@ PyJWT>=2.9.0
 argon2-cffi>=23.1.0
 python-dotenv>=1.0.1
 python-multipart>=0.0.9
-scikit-learn>=1.5.0
+scikit-learn==1.10.0
 pandas>=2.2.0
 numpy>=2.0.0
 scipy>=1.14.0

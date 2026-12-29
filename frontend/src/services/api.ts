@@ -1,5 +1,6 @@
 import axios from 'axios'
 import type {
+  AssistantStatusResponse,
   AuthResponse,
   CandidateExplanationResponse,
   DashboardSummary,
@@ -11,6 +12,7 @@ import type {
   ExperimentalTrainingReadinessItem,
   ExperimentalTrainingReport,
   ExperimentalTrainingRunSummary,
+  ExtractFormResponse,
   FoodCategory,
   GroupedSplitPreview,
   FoodCommodity,
@@ -210,4 +212,10 @@ export const experimentalDataApi = {
         `/api/admin/experimental-data/training/runs/${runId}`
       )
       .then((r) => r.data),
+}
+
+export const assistantApi = {
+  status: () => api.get<AssistantStatusResponse>('/api/assistant/status').then((r) => r.data),
+  extractForm: (description: string) =>
+    api.post<ExtractFormResponse>('/api/assistant/extract-form', { description }).then((r) => r.data),
 }

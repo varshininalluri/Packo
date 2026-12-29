@@ -78,6 +78,20 @@ class Settings(BaseSettings):
     REGISTER_RATE_LIMIT_MAX: int = 5
     REGISTER_RATE_LIMIT_WINDOW_SECONDS: int = 60
 
+    # Optional AI assistant (form extraction only; app works normally without a key)
+    GEMMA_API_KEY: str = ""
+    GEMMA_MODEL: str = "gemini-3.1-flash-lite"
+    GEMMA_FALLBACK_MODEL: str = "gemma-4-26b-a4b-it"
+    GEMMA_API_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
+    GEMMA_TIMEOUT_SECONDS: float = 20.0
+    GEMMA_TOTAL_DEADLINE_SECONDS: float = 45.0
+    GEMMA_MAX_RETRIES_PER_MODEL: int = 1
+    GEMMA_BACKOFF_BASE_SECONDS: float = 1.0
+    GEMMA_BACKOFF_MAX_SECONDS: float = 4.0
+    GEMMA_THINKING_LEVEL: str = "minimal"
+    AI_RATE_LIMIT_MAX: int = 15
+    AI_RATE_LIMIT_WINDOW_SECONDS: int = 60
+
     REPORTS_DIR: str = "./generated_reports"
     ML_MODELS_DIR: str = "./ml_artifacts"
 
